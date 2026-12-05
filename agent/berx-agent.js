@@ -18,7 +18,7 @@ const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
 
-const VERSION = '1.5.2';
+const VERSION = '1.5.3';
 
 /* ---------- тохиргоо ---------- */
 (function loadEnv() {
@@ -53,6 +53,7 @@ if (!CFG.rconPassword) fatal('RCON_PASSWORD agent/.env-д тохируулна �
 
 /* Source RCON client → agent/rcon.js (1.5.1: дараалал, echo маркер, timeout/хоосон хариу ялгах, дахин холболт) */
 const { Rcon } = require('./rcon');
+const { parseStatusRows, findUserid } = require('./status');
 const { createGuard } = require('./guard');
 
 /* ---------- state ---------- */
@@ -94,6 +95,7 @@ function steam64(v) {
   const m2 = s.match(/STEAM_\d:(\d):(\d+)/); if (m2) return (BigInt(m2[2]) * 2n + BigInt(m2[1]) + 76561197960265728n).toString();
   return null;
 }
+let statusKeysLogged = false;
 async function readStatus() {
   // 1) status_json (CS2) — бүтэц нь шинэчлэлээр өөрчлөгдөж болох тул уян хатан уншина
   const raw = await rcon.exec('status_json').catch(() => '');
@@ -104,6 +106,7 @@ async function readStatus() {
       dbg('status_json keys:', Object.keys(j), j.server ? Object.keys(j.server) : '');
       const srv = j.server || j;
       const list = srv.clients || j.clients || srv.players || j.players || [];
+      if (!statusKeysLogged && Array.isArray(list) && list[0] && typeof list[0] === 'object') { statusKeysLogged = true; log('ℹ status_json тоглогчийн талбарууд: ' + Object.keys(list[0]).slice(0, 30).join(',')); }   // зөвхөн нэр (утга биш)
       state.map = srv.map || srv.map_name || j.map || state.map;
       state.hostname = srv.hostname || srv.name || state.hostname;
       state.players = (Array.isArray(list) ? list : []).map(p => ({
@@ -119,11 +122,7 @@ async function readStatus() {
   if (!s || !s.trim()) return false;   // сервер завгүй (жишээ нь Workshop map татаж/ачаалж байна)
   const mm = s.match(/\[1:\s*([\w]+)\s*\|/) || s.match(/map\s*:\s*([\w]+)/i); if (mm) state.map = mm[1];
   const hm = s.match(/hostname\s*:\s*(.+)/i); if (hm) state.hostname = hm[1].trim();
-  const rows = []; for (const line of s.split(/\r?\n/)) {
-    const m = line.match(/^\s*(\d+)\s+(\S+)\s+(\d+)\s+(\d+)\s+(\w+)\s+\d+\s*(\S*)\s+'(.*)'\s*$/);
-    if (m && m[1] !== '65535') rows.push({ userid: +m[1], ping: +m[3], name: m[7], bot: m[6] === '' || /BOT/i.test(m[2]), steamId: null, team: null });
-  }
-  state.players = rows;
+  state.players = parseStatusRows(s);
   return true;
 }
 const SETTINGS = ['sv_cheats', 'mp_roundtime', 'mp_maxrounds', 'mp_startmoney', 'mp_freezetime', 'mp_friendlyfire', 'mp_overtime_enable', 'sv_infinite_ammo', 'game_mode', 'game_type'];
@@ -257,11 +256,15 @@ const HANDLERS = {
   match_start: () => { state.score = { ct: 0, t: 0 }; return state.matchzy ? ['css_start'] : ['mp_warmup_end', 'mp_restartgame 1']; },
   match_restart: () => { state.score = { ct: 0, t: 0 }; return ['mp_restartgame 1']; },
   match_stop: () => { state.phase = 'finished'; return state.matchzy ? ['css_restart'] : ['mp_warmup_start']; },
-  kick: (a) => {
-    const p = state.players.find(x => x.steamId === a.steamId);
+  kick: async (a) => {
+    let p = state.players.find(x => x.steamId === a.steamId);
+    if (!p) { await readStatus().catch(() => false); p = state.players.find(x => x.steamId === a.steamId); }    // 5с-ийн кэш хуучирсан байж болно
     if (!p) throw new Error('Тоглогч серверт олдсонгүй');
-    if (p.userid === null || p.userid === undefined || !/^\d+$/.test(String(p.userid))) throw new Error('userid тодорхойгүй');
-    return [`kickid ${p.userid}`];
+    if (p.userid !== null && p.userid !== undefined && /^\d+$/.test(String(p.userid))) return [`kickid ${p.userid}`];
+    // CS2 status_json userid өгөхгүй → энгийн status-ийн мөрөөс нэрээр (яг ганц таарвал) олно
+    const r = findUserid(p.name, parseStatusRows(await rcon.exec('status')));
+    if (r.error) throw new Error(r.error);
+    return [`kickid ${r.userid}`];
   }
 };
 
@@ -658,7 +661,7 @@ async function runCommand(c) {
     else if ((c.type === 'changemap' || c.type === 'mode') && state.guard && state.guard.version) pre = ['css_berx_guard_off'];   // кэшээс үл хамааран (idempotent)   // Practice/Competitive-д Guard унтраалттай
     if (c.type === 'apply_teams') cmds = writeMatchConfig();
     else if (ARENA_HANDLERS[c.type]) { const r = await ARENA_HANDLERS[c.type](c.args || {}); cmds = r.cmds || []; note += r.output || ''; }
-    else { const h = HANDLERS[c.type]; if (!h) throw new Error('Зөвшөөрөгдөөгүй команд: ' + c.type); cmds = h(c.args || {}); }
+    else { const h = HANDLERS[c.type]; if (!h) throw new Error('Зөвшөөрөгдөөгүй команд: ' + c.type); cmds = await h(c.args || {}); }
     let out = '';
     // AIM-аас гарах сэргээлт (agent өөрөө бүтээсэн, log хаяг "/" агуулна) → safe() шалгалт; бусад команд хуучин дүрмээрээ
     for (const x of pre) await rcon.exec(safe(x));
