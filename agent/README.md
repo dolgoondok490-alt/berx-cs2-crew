@@ -160,6 +160,12 @@ CS2_DIR=C:\cs2-server
 * Ranked AIM нь BERX Guard (`plugins/BerxGuard`) ажиллаж байхад л эхэлнэ; agent өөрөө `css_berx_guard_status/on/off`-оор шалгана. Casual AIM Guard-гүй хэвийн.
 * Шинэчлэх, буцаах, Guard суулгах, flag идэвхжүүлэх: `docs/RANKING.md`.
 
+## v1.5.2 — Ranked roster түгжээний засвар (BRP "roster_size · 0v0")
+* Асуудал: Ranked тоглолтын roster-ийг зөвхөн RCON `status_json`-оос авч, тоглолт эхлэх агшинд түгждэг байсан. Жинхэнэ CS2 сервер дээр SteamID ирээгүй (мөн AIM-д map ачаалсны дараа тоглогчид дахин холбогдоогүй) тул roster **0v0** түгжигдэж, сайт бүх тоглолтыг `roster_size` гэж BRP-гүй болгосон.
+* Одоо: эхлэх агшинд roster бүрэн биш бол түгжээ **pending**. Хоёр баг яг бүрэн болох (Competitive 5v5, AIM 1v1/2v2) анхны агшинд нэг удаа түгжинэ — эх сурвалж: `status_json`, AIM-д CS2 log-ийн SteamID/баг (`[U:1:…]`), Competitive-д MatchZy `round_end`-ийн багийн жагсаалт. Түгжигдсэний дараа өөрчлөгдөхгүй (хожуу орсон тоглогч → сайт `extra_player` шалгалт).
+* Тоглолт дуустал бүрэн бүрдээгүй бол BRP олгохгүй (зохиохгүй), log-д `⚠ Ranked roster бүрэн бүрдээгүй` гэж бичнэ. Log: `🔒 Ranked roster түгжигдлээ: 5v5 (matchzy)`.
+* Сайт, BRP томъёо, DB өөрчлөгдөөгүй. Шинэчлэх: `windows\update-agent-1.5.2.ps1` (зөвхөн agent дахин асна, CS2 сервер ажилласаар).
+
 ## v1.5.1 — Ranked AIM / BERX Guard илрүүлэлтийн засвар
 * **RCON** (`rcon.js`): бүх хүсэлт дараалан (давхцахгүй); Guard-ийн уншилт `echo BERX_RCON_END_<id>` маркераар хариуны төгсгөлийг найдвартай тогтооно; хоосон хариу / timeout / тасарсан холболт / эвдэрсэн пакетыг ялгана; TCP keepalive.
 * **BERX Guard** (`guard.js`): v1.0.0-ийн хариуг өмнө/хойно console мөр, `\r\n`, ANSI-тай ч зөв уншина. Ангилал: `ok | degraded | not_installed | empty | timeout | rcon_down | invalid`. Хязгаартай дахин оролдлого (3), timeout үед RCON-ыг дахин холбоно (map татаж/ачаалж байхад биш).
