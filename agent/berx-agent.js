@@ -18,7 +18,7 @@ const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
 
-const VERSION = '1.5.1';
+const VERSION = '1.5.2';
 
 /* ---------- тохиргоо ---------- */
 (function loadEnv() {

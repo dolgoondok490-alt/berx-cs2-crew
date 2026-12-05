@@ -70,9 +70,12 @@ function parseLog(line) {
   return null;
 }
 
+const TEAM_SIZE = { competitive: 5, aim1v1: 1, aim2v2: 2 };   // Ranked roster-ийн бүрэн хэмжээ (сайтын SIZE-тэй ижил)
 const STALE_MS = 3 * 3600e3, OFFLINE_MS = 10 * 60e3, SEEN_MAX = 2000, DEDUPE_MS = 1500;   // давхар бүртгэлийн дахин хүргэлт ms дотор ирнэ
 const blankPlayer = (steam, name, team) => ({ steam_id: steam, name: cleanName(name), team, kills: 0, deaths: 0, assists: 0, headshot_kills: 0, team_kills: 0,
   suicides: 0, damage: 0, mvp: 0, rounds_played: 0, connected: true });
+
+const fullTeams = (r, mode) => { const n = TEAM_SIZE[mode]; return !!n && r.CT.length === n && r.T.length === n && !r.CT.some(s => r.T.includes(s)); };
 
 class MatchRecorder {
   constructor(o = {}) {
@@ -86,6 +89,7 @@ class MatchRecorder {
   setRoster(players) {   // agent-ийн status_json (5с тутам): одоо серверт байгаа хүмүүс + баг
     this.bots = (players || []).filter(p => p.bot && ['CT', 'T'].includes(side(p.team))).length;
     this.roster = (players || []).filter(p => !p.bot).map(p => ({ steam: steam64(p.steamId), name: cleanName(p.name), team: side(p.team) })).filter(p => p.steam);
+    if (this.roster.length) this.completeLock(this.roster, 'status');
   }
   player(steam, name, team) {
     const L = this.live; if (!L || !steam) return null;
@@ -97,22 +101,43 @@ class MatchRecorder {
   }
   // Ranked/Casual түгжээ (Phase 3): тоглолт эхлэх агшны төрөл, roster (SteamID64, тал), дүрэм, BERX Guard.
   // Сайт энэ түгжээг эцсийн тоглогчидтой тулгаж шалгана — browser эсвэл дараа нь ирсэн команд өөрчилж чадахгүй.
+  // Тоглолт эхлэх агшинд roster бүрэн биш байж болно (AIM: map ачаалсны дараа тоглогчид дахин холбогдоогүй;
+  // status_json SteamID өгөхгүй). Тэр үед түгжээ "pending" — хоёр баг яг бүрэн болох агшинд (status, CS2 log эсвэл
+  // MatchZy-ийн багийн жагсаалт) нэг удаа түгжинэ. Бүрэн болсны дараа хэзээ ч өөрчлөгдөхгүй.
   makeLock(mode, rules, guard) {
     const by = (t) => [...new Set(this.roster.filter(r => r.team === t).map(r => r.steam))];
-    return { v: 1, type: 'ranked', locked_at: this.now(), agent: this.agentVersion, roster: { CT: by('CT'), T: by('T') }, bots: this.bots || 0,
+    const roster = { CT: by('CT'), T: by('T') };
+    const lock = { v: 1, type: 'ranked', locked_at: this.now(), agent: this.agentVersion, roster, bots: this.bots || 0,
       rules: { mode, ...rules }, guard: guard && typeof guard === 'object' ? { ok: guard.ok === true, version: guard.version || null, checked_at: guard.checkedAt || null } : null };
+    if (!fullTeams(roster, mode)) lock.pending = true;
+    return lock;
+  }
+  // list: [{ steam, team }] — одоо тоглож буй хүмүүс. Хоёр баг яг TEAM_SIZE болсон үед л түгжинэ.
+  completeLock(list, via) {
+    const L = this.live; if (!L || !L.lock || !L.lock.pending) return false;
+    const by = (t) => [...new Set((list || []).filter(r => r && STEAM64.test(String(r.steam || '')) && r.team === t).map(r => r.steam))];
+    const roster = { CT: by('CT'), T: by('T') };
+    if (!fullTeams(roster, L.mode)) return false;
+    L.lock.roster = roster; L.lock.locked_at = this.now(); L.lock.bots = Math.max(L.lock.bots || 0, this.bots || 0); L.lock.via = via;
+    delete L.lock.pending;
+    this.log(`🔒 Ranked roster түгжигдлээ: ${roster.CT.length}v${roster.T.length} (${via})`);
+    return true;
   }
   start(o) {
     this.live = { id: this.newId(), started_at: this.now(), score: { ct: 0, t: 0 }, rounds: 0, players: {}, decided: null, has_damage: false, has_mvp: false,
       lastEventAt: this.now(), health: {}, ...o };
     for (const r of this.roster) if (r.team) this.player(r.steam, r.name, r.team);
-    this.log(`● Тоглолт эхэллээ: ${o.mode} ${o.map} (${this.live.id.slice(0, 8)})${o.lock ? ` · RANKED ${o.lock.roster.CT.length}v${o.lock.roster.T.length}` : ''}`);
+    this.log(`● Тоглолт эхэллээ: ${o.mode} ${o.map} (${this.live.id.slice(0, 8)})${o.lock ? ` · RANKED ${o.lock.roster.CT.length}v${o.lock.roster.T.length}${o.lock.pending ? ' (roster бүрэн болохыг хүлээж байна)' : ''}` : ''}`);
     return this.live;
   }
   // Тоглолтыг дуусгах. Round тоглогдоогүй бол бичихгүй (warmup/тохиргооны restart).
   end(status, reason) {
     const L = this.live; if (!L) return null; this.live = null;
     if (L.rounds <= 0) { this.log(`○ Тоглолт бичигдсэнгүй (round тоглогдоогүй: ${reason})`); return null; }
+    if (L.lock && L.lock.pending) {      // бүрэн roster хэзээ ч бүрдээгүй → сайт roster_size гэж BRP өгөхгүй (зохиохгүй)
+      delete L.lock.pending;
+      this.log(`⚠ Ranked roster бүрэн бүрдээгүй (${L.lock.roster.CT.length}v${L.lock.roster.T.length}) — энэ тоглолтод BRP олгогдохгүй`);
+    }
     let winner = null;
     if (L.decided) { status = 'completed'; winner = L.decided; }
     else if (status === 'completed') {
@@ -179,8 +204,8 @@ class MatchRecorder {
     if (ev.type === 'warmup') return this.end(L.decided ? 'completed' : 'aborted', 'warmup');
     if (ev.type === 'gameover') return this.end('completed', 'game_over');   // оноо = round бүрийн "Team ... (CT "x") (T "y")" мөрөөс
     if (L.decided) return;                       // ялагч тодорхой болсны дараах мөр (win panel) тоологдохгүй
-    if (ev.type === 'roundstart') { L.health = {}; return; }
-    if (ev.type === 'score') return this.applyScore(ev.ct, ev.t, true);
+    if (ev.type === 'roundstart') { L.health = {}; this.completeLock(this.logPresence(), 'log'); return; }
+    if (ev.type === 'score') { this.completeLock(this.logPresence(), 'log'); return this.applyScore(ev.ct, ev.t, true); }
     if (ev.type === 'switch') { if (ev.p.steam && !ev.p.bot) { const p = this.player(ev.p.steam, ev.p.name, ev.p.team); if (p) p.connected = true; } return; }
     if (ev.type === 'disconnect') { const p = ev.p.steam && L.players[ev.p.steam]; if (p) p.connected = false; return; }
     if (ev.type === 'enter') { const p = ev.p.steam && this.player(ev.p.steam, ev.p.name, ev.p.team); if (p) p.connected = true; return; }
@@ -212,6 +237,8 @@ class MatchRecorder {
       const a = this.player(ev.a.steam, ev.a.name, ev.a.team); if (a) a.damage += Math.max(0, Math.min(ev.damage, prev - now));  // overkill тоологдохгүй
     }
   }
+  // CS2 log-оос харагдсан (SteamID + баг), одоо холбогдсон хүмүүс
+  logPresence() { const L = this.live; return L ? Object.values(L.players).filter(p => p.connected && p.team).map(p => ({ steam: p.steam_id, team: p.team })) : []; }
   applyScore(ct, t, roundEnded) {
     const L = this.live; const prev = L.score.ct + L.score.t;
     L.score = { ct, t }; const total = ct + t;
@@ -240,7 +267,10 @@ class MatchRecorder {
     const L = this.live; if (!L || L.source !== 'matchzy') return;
     if (ref && L.ext && ref !== L.ext) return;                              // өөр тоглолтын хуучин event
     L.lastEventAt = this.now();
-    if (ev === 'round_end' || ev === 'map_result' || ev === 'series_end') this.applyMatchZy(e);
+    if (ev === 'round_end' || ev === 'map_result' || ev === 'series_end') {
+      this.applyMatchZy(e);
+      this.completeLock(Object.values(L.players).filter(p => p.teamKey && p.team).map(p => ({ steam: p.steam_id, team: p.team })), 'matchzy');
+    }
     if (ev === 'map_result' || ev === 'series_end') {
       const w = e.winner || {}; const ws = side(w.side) || (w.team && L.team1Side ? (w.team === 'team1' ? L.team1Side : other(L.team1Side)) : null);
       L.decided = ws || (L.score.ct === L.score.t ? 'draw' : L.score.ct > L.score.t ? 'CT' : 'T');

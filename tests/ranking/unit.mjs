@@ -229,6 +229,78 @@ rec2.live.rounds = 24; rec2.live.score = { ct: 13, t: 11 }; rec2.live.decided = 
 ok(em.match_type === 'ranked' && em.lock.roster.CT.length === 5, 'дууссан тоглолтын payload-д match_type + lock');
 ok(validateMatch(em, clock + 1000).match_type === 'ranked', 'agent-ийн payload сайтын шалгалтыг давна');
 
+/* ---------- 8b. Roster хоцорч бүрдэх (agent 1.5.2): status_json SteamID өгөхгүй / AIM map ачаалсны дараа хоосон ---------- */
+console.log('\n== agent recorder: pending lock → бүрэн roster');
+{
+  const logs = []; let clk = T0 + 3600e3;
+  const mkR = () => new MatchRecorder({ serverId: 'main', agentVersion: '1.5.2', now: () => clk, newId: ids, log: (m) => logs.push(m) });
+  const U = (n) => `[U:1:${(BigInt(S(n)) - 76561197960265728n).toString()}]`;
+  const pl = (name, uid, n, team) => `"${name}<${uid}><${U(n)}><${team}>"`;
+  const line = (b) => `12/05/2026 - 13:17:${String(30 + (logs.length % 20)).padStart(2, '0')}.000 - ${b}`;
+  const aim = { mode: 'aim1v1', map: 'aim_map1v1cfg', workshop_id: '3418431100', aim_weapon: 'ak47', target_rounds: 2, ranked: true, guard: { ok: true, version: '1.0.0', checkedAt: clk } };
+
+  // (1) AIM: Match_Start үед серверт хүн алга (0v0) → pending; эхний round-ын log-оор 1v1 түгжинэ
+  const ra = mkR(); ra.setRoster([]);
+  ra.onLog(line('World triggered "Match_Start" on "aim_map1v1cfg"'), { aim });
+  ok(ra.live.lock && ra.live.lock.pending === true && ra.live.lock.roster.CT.length === 0, 'AIM: эхлэхэд 0v0 → түгжээ pending (өмнө нь 0v0-оор шууд түгждэг байсан)');
+  ok(logs.some(l => /RANKED 0v0 \(roster бүрэн болохыг хүлээж байна\)/.test(l)), 'log: roster хүлээж байгааг харуулна');
+  clk += 30e3;
+  ra.onLog([line(`${pl('DOK', 2, 1, 'CT')} killed ${pl('Kaze', 3, 6, 'TERRORIST')} with "ak47" (headshot)`), line('Team "CT" triggered "SFUI_Notice_CTs_Win" (CT "1") (T "0")')].join('\n'), { aim });
+  ok(!ra.live.lock.pending && ra.live.lock.roster.CT.join() === S(1) && ra.live.lock.roster.T.join() === S(6) && ra.live.lock.via === 'log' && ra.live.lock.locked_at === clk, 'AIM: эхний round-ын CS2 log → 1v1 roster түгжигдсэн (SteamID log-оос)');
+  ok(logs.some(l => /🔒 Ranked roster түгжигдлээ: 1v1 \(log\)/.test(l)), 'log: 🔒 түгжигдлээ');
+  clk += 30e3;
+  ra.onLog([line(`${pl('Intruder', 9, 44, 'CT')} killed ${pl('Kaze', 3, 6, 'TERRORIST')} with "ak47"`), line(`${pl('DOK', 2, 1, 'CT')} killed ${pl('Kaze', 3, 6, 'TERRORIST')} with "ak47"`), line('Team "CT" triggered "SFUI_Notice_CTs_Win" (CT "2") (T "0")'), line('Game Over: competitive mg_active aim_map1v1cfg score 2:0 after 1 min')].join('\n'), { aim });
+  const am = ra.drain()[0];
+  ok(am && am.match_type === 'ranked' && am.lock.roster.CT.join() === S(1) && !('pending' in am.lock), 'түгжигдсэний дараа орж ирсэн тоглогч roster-ийг өөрчлөхгүй; payload-д pending байхгүй');
+  const av2 = validateMatch(am, clk + 1000);
+  const ad = RK.decide({ ...av2, duration_s: 120 }, av2.players, { settings, users: { [S(1)]: { id: 'u01' }, [S(6)]: { id: 'u06' } }, recentLineups: [], duplicateRef: false, now: clk });
+  ok(ad.reason === 'extra_player' && ad.proposal && ad.proposal.changes.length === 2, 'сайт: roster_size биш; түгжээний дараа орсон тоглогч → extra_player шалгалт (санал 1v1 хэвээр)');
+
+  // (2) Competitive: status_json SteamID-гүй → going_live-д 0v0 pending → MatchZy round_end-ийн багийн жагсаалтаар 5v5 түгжинэ
+  const rc = mkR(); rc.setRoster([{ steamId: null, name: 'a', team: 'CT' }]);
+  rc.onMatchZy({ event: 'going_live', matchid: 9, map_number: 0 }, { map: 'de_mirage', type: 'ranked', serverMode: 'competitive', cheats: false });
+  ok(rc.live.lock.pending === true, 'Competitive: SteamID-гүй status → going_live-д pending');
+  const mz = (ids2, sc) => ({ score: sc, players: ids2.map(x => ({ steamid: x, name: 'p' + x.slice(-2), stats: { kills: 1, deaths: 1, assists: 0, headshot_kills: 0, damage: 100, mvp: 0, rounds_played: 1 } })) });
+  clk += 90e3;
+  rc.onMatchZy({ event: 'round_end', matchid: 9, map_number: 0, round_number: 1, team1: mz(CT5, 1), team2: mz(T5, 0), winner: { side: 'ct', team: 'team1' } }, { map: 'de_mirage' });
+  ok(!rc.live.lock.pending && rc.live.lock.roster.CT.join() === CT5.join() && rc.live.lock.roster.T.join() === T5.join() && rc.live.lock.via === 'matchzy', 'Competitive: эхний round_end-ийн MatchZy баг → 5v5 түгжигдсэн');
+  rc.live.decided = 'CT'; rc.live.rounds = 24; rc.live.score = { ct: 13, t: 11 }; for (const p of Object.values(rc.live.players)) p.rounds_played = 24; clk += 2400e3;
+  const cm = rc.end('completed', 'game_over'); const cv = validateMatch(cm, clk + 1000);
+  const cd = RK.decide({ ...cv, duration_s: 2500, has_damage: true }, cv.players, ctx({ now: clk }));
+  ok(cd.status === 'rated' && cd.changes.length === 10, 'Competitive (status_json-гүй) → rated, 10 өөрчлөлт');
+
+  // (3) status_json хожуу SteamID өгвөл түүгээр ч түгжинэ
+  const rs = mkR(); rs.setRoster([]);
+  rs.onMatchZy({ event: 'going_live', matchid: 10, map_number: 0 }, { map: 'de_dust2', type: 'ranked', serverMode: 'competitive', cheats: false });
+  rs.setRoster([...CT5.slice(0, 4).map(x => ({ steamId: x, team: 'CT' })), ...T5.map(x => ({ steamId: x, team: 'T' }))]);
+  ok(rs.live.lock.pending === true, '4v5 → бүрэн биш, түгжихгүй');
+  rs.setRoster([...CT5.map(x => ({ steamId: x, team: 'CT' })), ...T5.map(x => ({ steamId: x, team: 'T' }))]);
+  ok(!rs.live.lock.pending && rs.live.lock.via === 'status', 'status 5v5 → түгжигдсэн');
+
+  // (4) Хэзээ ч бүрэн болоогүй → pending арилна, BRP олгогдохгүй (зохиохгүй), анхааруулга log
+  const ri = mkR(); ri.setRoster([]);
+  ri.onLog(line('World triggered "Match_Start" on "aim_map1v1cfg"'), { aim });
+  ri.onLog([line(`${pl('DOK', 2, 1, 'CT')} killed "Bot<3><BOT><TERRORIST>" with "ak47"`), line('Team "CT" triggered "SFUI_Notice_CTs_Win" (CT "1") (T "0")')].join('\n'), { aim });
+  ri.onLog([line('Team "CT" triggered "SFUI_Notice_CTs_Win" (CT "2") (T "0")'), line('Game Over: competitive mg_active aim_map1v1cfg score 2:0 after 1 min')].join('\n'), { aim });
+  const im = ri.drain()[0];
+  ok(im && im.match_type === 'ranked' && !('pending' in im.lock) && im.lock.roster.T.length === 0 && logs.some(l => /⚠ Ranked roster бүрэн бүрдээгүй \(0v0\)/.test(l)), 'бүрэн бус roster хэвээр дууссан → pending арилж, анхааруулга');
+  ok(RK.decide({ ...validateMatch(im, clk + 1e6), duration_s: 120 }, im.players, ctx({ now: clk + 1e6 })).reason === 'roster_size', 'сайт: бүрэн бус → roster_size (BRP өгөхгүй)');
+
+  // (6) AIM бүтэн урсгал (хоосон серверээс эхэлсэн) → rated
+  const rr = mkR(); rr.setRoster([]);
+  rr.onLog(line('World triggered "Match_Start" on "aim_map1v1cfg"'), { aim });
+  for (let k = 1; k <= 2; k++) { clk += 40e3; rr.onLog([line(`${pl('DOK', 2, 1, 'CT')} killed ${pl('Kaze', 3, 6, 'TERRORIST')} with "ak47"`), line(`Team "CT" triggered "SFUI_Notice_CTs_Win" (CT "${k}") (T "0")`)].join('\n'), { aim }); }
+  rr.onLog(line('Game Over: competitive mg_active aim_map1v1cfg score 2:0 after 1 min'), { aim });
+  const rm = rr.drain()[0]; const rv = validateMatch(rm, clk + 1000);
+  const rd = RK.decide({ ...rv, duration_s: 120 }, rv.players, { settings, users: { [S(1)]: { id: 'u01' }, [S(6)]: { id: 'u06' } }, recentLineups: [], duplicateRef: false, now: clk });
+  ok(rd.status === 'rated' && rd.changes.length === 2 && rd.changes.find(c => c.steam_id === S(1)).result === 'win', 'AIM (хоосон серверээс эхэлсэн, status_json-гүй) → rated, ±BRP');
+
+  // (5) Эхлэхэд бүрэн roster байсан (хуучин зан төлөв) → шууд түгжинэ, pending байхгүй
+  const rf = mkR(); rf.setRoster([{ steamId: S(1), team: 'CT' }, { steamId: S(6), team: 'T' }]);
+  rf.onLog(line('World triggered "Match_Start" on "aim_map1v1cfg"'), { aim });
+  ok(rf.live.lock && !rf.live.lock.pending && rf.live.lock.roster.CT.join() === S(1), 'эхлэхэд бүрэн → шууд түгжинэ (өмнөх шигээ)');
+}
+
 /* ---------- 9. Сайт: Ranked команд шалгалт ---------- */
 console.log('\n== site command checks');
 const inst = { installed: true, enabled: true, competitive: true, aim: true };
