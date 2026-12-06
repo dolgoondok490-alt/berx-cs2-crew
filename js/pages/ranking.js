@@ -15,7 +15,7 @@
     u.loading = true; u.error = null;
     Promise.all([get('me'), get('leaderboard')]).then(([me, board]) => { u.me = me; u.board = board; u.loaded = true; notifyFrom(me); })
       .catch(e => { u.error = e.status === 401 ? 'Нэвтрэх шаардлагатай.' : 'Чансааны мэдээлэл ачаалагдсангүй. Дахин оролдоно уу.'; u.loaded = true; })
-      .finally(() => { u.loading = false; if (['#leaderboard', '#dashboard', '#stats', ''].includes(location.hash)) rerender(); });
+      .finally(() => { u.loading = false; if (['#leaderboard', '#dashboard', '#stats', '#rewards', ''].includes(location.hash)) rerender(); });
   }
 
   /* ---------- миний карт ---------- */

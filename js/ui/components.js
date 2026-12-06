@@ -118,6 +118,7 @@
     { id: 'dashboard', label: 'Нүүр', ic: 'home' },
     { id: 'stats', label: 'Статистик', ic: 'stats' },
     { id: 'leaderboard', label: 'Leaderboard', ic: 'trophy' },
+    { id: 'rewards', label: 'Шагнал', ic: 'crown' },
     { id: 'server', label: 'SERVER', ic: 'server' },
     { id: 'matches', label: 'Тоглолтын түүх', ic: 'history' },
     { id: 'skins', label: 'SKIN INVENTORY', ic: 'skins', feature: 'skins' }
