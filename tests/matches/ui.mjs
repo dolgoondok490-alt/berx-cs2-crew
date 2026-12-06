@@ -136,8 +136,9 @@ ok(/Tuya BERX ARENA серверт бүртгэгдсэн тоглолт хар�
 if (SHOTS) await ctx2.screenshot({ path: SHOTS + '/4-desktop-berx-empty.png' });
 
 /* ---------- алдааны төлөв ---------- */
+// (Нүүр хуудас өөрөө /api/berx/matches дууддаг тул алдааг нүүрнээс гарсны дараа тохируулна)
+await D.goto(ORIGIN + '/#stats'); await D.waitForTimeout(300);
 await D.route('**/api/berx/matches?*', route => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"x"}' }), { times: 1 });
-await D.goto(ORIGIN + '/#dashboard'); await D.waitForTimeout(300);
 await D.evaluate(() => { window.BerxApp.ui.matches = null; }); await D.goto(ORIGIN + '/#matches');
 await D.waitForFunction(() => /ачаалагдсангүй/.test((document.querySelector('.page') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
 ok(/Тоглолтын түүх ачаалагдсангүй/.test(await D.$eval('.page', e => e.textContent)) && !!(await D.$('[data-action="mh-retry"]')), 'API алдаа → ойлгомжтой мессеж + "Дахин ачаалах"');

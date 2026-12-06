@@ -5,7 +5,7 @@
   'use strict';
   const U = window.BerxUI, A = window.BerxAPI, S = window.BerxStore, PAGES = window.BerxPages;
   const { icon, esc, Avatar } = U;
-  const ROUTES = ['dashboard', 'invite', 'stats', 'leaderboard', 'awards', 'server', 'ranking', 'matches', 'skins', 'admin'];
+  const ROUTES = ['dashboard', 'stats', 'leaderboard', 'server', 'matches', 'skins', 'admin'];   // Тоглох урилга, Awards, BERX RANKING хуудсыг хассан (хуучин холбоос → Нүүр)
   const root = document.getElementById('app');
 
   const App = window.BerxApp = {
@@ -175,7 +175,6 @@
   const actions = {
     go(el) {
       const r = el.dataset.route;
-      if (el.dataset.inv) PAGES.invite.ui().selected = el.dataset.inv;
       if (el.dataset.member) PAGES.stats.ui().member = el.dataset.member;
       if (el.dataset.tab && r === 'admin') PAGES.admin.ui().tab = el.dataset.tab;
       App.modal = null; App.openMenu = null;
@@ -189,12 +188,7 @@
     'open-profile'(el) { const m = A.member(el.dataset.id); if (!m) return; App.openMenu = null; App.modal = U.ProfileModal(m); return true; },
     'close-modal'() { App.modal = null; confirmCb = null; return true; },
     'confirm-yes'() { const cb = confirmCb; App.modal = null; confirmCb = null; cb && cb(); return true; },
-    'invite-member'(el) { const d = PAGES.invite.ui().draft; if (!d.invited.includes(el.dataset.id)) d.invited.push(el.dataset.id); App.modal = null; toast(`${A.member(el.dataset.id).nick} урилгын жагсаалтад нэмэгдлээ`, '➕'); location.hash === '#invite' ? render() : (location.hash = 'invite'); },
     'set-avail'(el) { A.setAvailability(el.dataset.val); toast(`Таны төлөв: ${U.AVAIL[el.dataset.val].e} ${U.AVAIL[el.dataset.val].t}`, '✅'); },
-    respond(el) {
-      A.respond(el.dataset.inv, el.dataset.val);
-      if (el.dataset.val !== 'yes' && App.route !== 'invite') { PAGES.invite.ui().selected = el.dataset.inv; toast('Lobby дээр шалтгаанаа бичээрэй 🎭', '✍️'); location.hash = 'invite'; }
-    },
     'toggle-chat'() { App.chatOpen = !App.chatOpen; return true; },
     'share-chat'(el) { A.sendChat(el.dataset.text); App.chatOpen = true; return true; },
     copy(el) { const t = el.dataset.text; (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast('Хуулагдлаа ✓', '📋')).catch(() => toast('Хуулах боломжгүй — гараар хуулна уу', '⚠️')); },

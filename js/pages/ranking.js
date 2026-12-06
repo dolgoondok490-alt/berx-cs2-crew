@@ -15,7 +15,7 @@
     u.loading = true; u.error = null;
     Promise.all([get('me'), get('leaderboard')]).then(([me, board]) => { u.me = me; u.board = board; u.loaded = true; notifyFrom(me); })
       .catch(e => { u.error = e.status === 401 ? 'Нэвтрэх шаардлагатай.' : 'Чансааны мэдээлэл ачаалагдсангүй. Дахин оролдоно уу.'; u.loaded = true; })
-      .finally(() => { u.loading = false; if (location.hash === '#ranking') rerender(); });
+      .finally(() => { u.loading = false; if (['#leaderboard', '#dashboard', ''].includes(location.hash)) rerender(); });
   }
 
   /* ---------- миний карт ---------- */
@@ -95,7 +95,7 @@
       ${b.ranked.length ? `<div class="table-wrap"><table class="table rk-table">${head}<tbody>${b.ranked.map(rowH).join('')}</tbody></table></div>`
         : '<div class="empty-state"><div class="e">🏁</div>Чансаатай тоглолт хараахан тоглогдоогүй — эхний тоглолтын дараа жагсаалт энд гарна.</div>'}
       ${b.unranked.length ? `<details class="rk-unranked"><summary>Чансаагүй тоглогчид (${b.unranked.length}) — 1000 BRP, ranked тоглоогүй</summary><div class="table-wrap"><table class="table rk-table">${head}<tbody>${b.unranked.map(rowH).join('')}</tbody></table></div></details>` : ''}
-      <div class="dim" style="font-size:11.5px;margin-top:10px">Эрэмбэ: BRP → оргил BRP → хожлын тоо → тэр BRP-д эрт хүрсэн нь. ${b.noSteam ? `${b.noSteam} гишүүн Steam холбоогүй тул жагсаалтад ороогүй.` : ''} FACEIT / Premier жагсаалт <a href="#leaderboard">Leaderboard</a> хэсэгт хэвээр.</div>
+      <div class="dim" style="font-size:11.5px;margin-top:10px">Эрэмбэ: BRP → оргил BRP → хожлын тоо → тэр BRP-д эрт хүрсэн нь. ${b.noSteam ? `${b.noSteam} гишүүн Steam холбоогүй тул жагсаалтад ороогүй.` : ''} FACEIT / Premier-ийг дээрх сонголтоос харна.</div>
     </div>`;
   }
 
@@ -164,7 +164,7 @@
       <div class="rk-prof-st"><span><b class="mono">${num(p.brp)}</b><small>BRP</small></span><span><b class="mono">${num(p.peak)}</b><small>Оргил</small></span>
         <span><b class="mono">${p.matches}</b><small>Ranked</small></span><span><b class="mono">${p.winRate === null ? '—' : p.winRate + '%'}</b><small>Win rate</small></span>
         <span><b class="mono ${last ? (last.delta >= 0 ? 'win' : 'loss') : ''}">${last ? R.fmtDelta(last.delta) : '—'}</b><small>Сүүлийн</small></span></div>
-      <div class="rk-prof-links"><a class="chip" href="#ranking">Чансаа ${icon('arrow')}</a><a class="chip" href="#matches">Тоглолтын түүх</a></div>
+      <div class="rk-prof-links"><a class="chip" href="#leaderboard">Чансаа ${icon('arrow')}</a><a class="chip" href="#matches">Тоглолтын түүх</a></div>
     </div>`;
   }
 
@@ -174,5 +174,5 @@
   };
   function mount() { const u = ui(); if (A.isLive() && !u.loading && !u.loaded) load(); }
   function unmount() { ui().loaded = false; }   // дахин орох бүрт шинэчилнэ
-  window.BerxPages.ranking = { render, actions, mount, unmount, ui, checkNotify, notifyFrom, profileBlock };
+  window.BerxPages.ranking = { render, actions, mount, unmount, ui, load, boardCard, recentCard, checkNotify, notifyFrom, profileBlock };
 })();

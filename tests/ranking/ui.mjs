@@ -91,24 +91,63 @@ async function page(u, vp, tag) {
 }
 const D = await page(A, { width: 1440, height: 900 }, 'desktop');
 // Анх удаа нээхэд хуучин өөрчлөлтийг мэдэгдэхгүй (seen тэмдэглэгдэнэ)
-await D.goto(ORIGIN + '/#ranking'); await D.waitForSelector('.rk-card', { timeout: 15000 }); await D.waitForTimeout(400);
-console.log('\n== BERX RANKING page');
-ok(await D.$eval('.sidebar a[href="#ranking"]', a => a.textContent.includes('BERX RANKING')) && !!(await D.$('.sidebar a[href="#leaderboard"]')), 'nav: "BERX RANKING" + FACEIT/Premier Leaderboard хэвээр');
+await D.goto(ORIGIN + '/#dashboard'); await D.waitForSelector('.db-brp .db-bar', { timeout: 15000 }); await D.waitForSelector('.db-perf', { timeout: 15000 }); await D.waitForTimeout(400);
+console.log('\n== Нүүр: BRP');
+const navs = await D.$$eval('.sidebar .nav a', e => e.map(a => a.getAttribute('href')));
+ok(!navs.includes('#ranking') && !navs.includes('#invite') && !navs.includes('#awards') && navs.includes('#leaderboard') && navs.includes('#dashboard'), 'nav: Тоглох урилга, Awards, BERX RANKING хасагдсан; Leaderboard хэвээр');
 ok(!(await D.$('.modal .rk-up')), 'анх нээхэд хуучин өөрчлөлтийн мэдэгдэл гарахгүй');
 const me = await (await fetch(B + '/berx/ranking/me', { headers: { cookie: A.c } })).json();
-let txt = await D.$eval('.rk-card', e => e.textContent.replace(/\s+/g, ' '));
-ok(txt.includes(me.player.rankName) && txt.includes(me.player.brp.toLocaleString('en-US')) && /Таны зэрэглэл/.test(txt) && /Дараагийн зэрэглэл/.test(txt), `миний карт: ${me.player.rankName} ${me.player.brp} BRP, дараагийн зэрэглэл`);
-ok(new RegExp(`${me.player.wins} / ${me.player.losses}`).test(txt) && txt.includes(String(me.player.matches)), 'карт: хожил/хожигдол, чансаатай тоглолтын тоо');
-ok((await D.$$('.chart svg circle')).length === me.history.length + 1, `BRP түүхийн график: ledger-ийн ${me.history.length} бодит цэг (+эхлэл)`);
-ok((await D.$$('.rk-rrow')).length === Math.min(10, me.recent.length) && await D.$eval('.rk-rrow', e => /BRP/.test(e.textContent)), 'сүүлийн чансаатай тоглолтууд (BRP өөрчлөлттэй)');
-ok((await D.$$('.rk-gitem')).length === 5 && await D.$eval('.rk-guide', e => ['ROOKIE', 'HUNTER', 'REAPER', 'DOMINATOR', 'IMMORTAL'].every(n => e.textContent.includes(n))), 'зэрэглэлийн заавар: 5 эх тэмдэг');
-ok(await D.$eval('.rk-rules', e => /\+150…\+230/.test(e.textContent) && /−130…−200/.test(e.textContent) && /First to 10 тоглолт BRP-д нөлөөлөхгүй/.test(e.textContent)), 'дүрэм: BRP хязгаар, First to 10');
+let txt = await D.$eval('.db-brp', e => e.textContent.replace(/\s+/g, ' '));
+ok(txt.includes(me.player.rankName) && txt.includes(me.player.brp.toLocaleString('en-US')) && (me.player.next ? txt.includes(me.player.next.need.toLocaleString('en-US') + ' BRP дутуу') && txt.includes(me.player.next.name) : /Хамгийн дээд/.test(txt)), `BRP карт: ${me.player.rankName} ${me.player.brp} BRP → дараагийн зэрэглэл хүртэл`);
+const barW = await D.$eval('.db-bar i', e => parseFloat(e.style.width));
+ok(barW >= 0 && barW <= 100 && await D.$eval('.db-bar', e => e.getAttribute('role') === 'progressbar'), 'зэрэглэл хүртэлх progress bar');
+ok(new RegExp(`${me.player.wins} / ${me.player.losses}`).test(txt), 'BRP карт: хожил/хожигдол');
+const dash = await D.$eval('.page', e => e.textContent);
+ok(!/Leaderboard — Top 3/.test(dash) && !/Awards/.test(dash) && !/урилга/i.test(dash) && !/Зэрэглэлийн заавар/.test(dash) && !/Өнөө орой/.test(dash), 'нүүрэнд Leaderboard, Awards, урилга, зэрэглэлийн заавар алга');
+await D.click('[data-action="rank-info"]'); await D.waitForSelector('.modal .db-ranks');
+const rk = await D.$$eval('.modal .db-rank-row', e => e.map(x => x.textContent.replace(/\s+/g, ' ')));
+ok(rk.length === 5 && /ROOKIE.*0 – 1,999 BRP/.test(rk[0]) && /IMMORTAL.*5,000\+ BRP/.test(rk[4]) && !(await D.$eval('.modal', e => /\+150…\+230/.test(e.textContent))), 'ⓘ икон → зөвхөн зэрэглэлийн нэр + BRP хязгаар');
+if (SHOTS) { await D.waitForTimeout(500); await D.screenshot({ path: SHOTS + '/r1b-desktop-rank-info.png' }); }
+await D.click('.modal [data-action="close-modal"].btn'); await D.waitForTimeout(150);
+
+console.log('\n== Нүүр: BRP статистик');
+const st = await (await fetch(B + '/berx/ranking/stats?mode=competitive', { headers: { cookie: A.c } })).json();
+// бие даасан тооцоо (seed өгөгдлөөс)
+const mineC = dump.berx_match_players.filter(x => x.steam_id === S(1) && x.mode === 'competitive' && x.status === 'completed');
+const kills = mineC.reduce((a, x) => a + x.kills - (x.team_kills || 0), 0), deaths = mineC.reduce((a, x) => a + x.deaths, 0), wins = mineC.filter(x => x.result === 'win').length;
+ok(st.totals.matches === mineC.length && st.totals.kills === kills && st.totals.wins === wins && Math.abs(st.metrics.kd - kills / deaths) < 0.006, `stats API: ${mineC.length} тоглолт, ${kills} kill, K/D ${st.metrics.kd} (seed-ээс бие даан шалгасан)`);
+ok(['winRate', 'adr', 'kd', 'kpr', 'hs', 'apr'].every(k => typeof st.metrics[k] === 'number') && !('clutch' in st.metrics) && !('entry' in st.metrics), 'зөвхөн бүртгэгддэг хэмжүүр (clutch/entry зохиогоогүй)');
+ok(st.crewSize >= 2 && st.crew.kd && st.crew.kd.p >= 0 && st.crew.kd.p <= 1, `багтай харьцуулсан байр (${st.crewSize} гишүүн)`);
+const tiles = await D.$$eval('.db-m', e => e.map(x => x.textContent.replace(/\s+/g, ' ')));
+ok(tiles.length >= 6 && tiles.some(t => /Win rate/.test(t)) && tiles.some(t => /ADR/.test(t)) && tiles.some(t => /K\/D/.test(t)) && tiles.some(t => /Headshot %/.test(t)), `Performance: ${tiles.length} хэмжүүр`);
+ok((await D.$$('.db-m .db-seg b')).length >= 6, 'хэмжүүр бүрт харьцуулсан баар (marker)');
+ok((await D.$$('.db-o')).length >= 4 && await D.$eval('.db-other', e => /Нийт хожил/.test(e.textContent) && /Нийт kill/.test(e.textContent)), 'Other stats: нийт хожил, kill...');
+ok((await D.$$('.db-filters select')).length === 4, 'шүүлтүүр: төрөл, хугацаа, горим, map');
+await D.selectOption('[data-dash-f="mode"]', 'aim1v1');
+await D.waitForFunction(() => { const u = window.BerxApp.ui.dash; return u && u.stats && u.stats.filters.mode === 'aim1v1' && !u.loading; }, null, { timeout: 8000 });
+const aimSt = await D.evaluate(() => window.BerxApp.ui.dash.stats);
+const mineA = dump.berx_match_players.filter(x => x.steam_id === S(1) && x.mode === 'aim1v1' && x.status === 'completed');
+ok(aimSt.totals.matches === mineA.length && await D.$eval('.db-perf', e => /Win rate/.test(e.textContent)), `шүүлтүүр AIM 1v1 → ${mineA.length} тоглолт`);
+await D.selectOption('[data-dash-f="type"]', 'casual');
+await D.waitForFunction(() => { const u = window.BerxApp.ui.dash; return u && u.stats && u.stats.filters.type === 'casual' && !u.loading; }, null, { timeout: 8000 });
+ok((await D.evaluate(() => window.BerxApp.ui.dash.stats.totals.matches)) === dump.berx_match_players.filter(x => x.steam_id === S(1) && x.mode === 'aim1v1' && dump.berx_matches.find(m => m.id === x.match_id).match_type === 'casual').length, 'шүүлтүүр Casual');
+await D.selectOption('[data-dash-f="type"]', 'all'); await D.selectOption('[data-dash-f="mode"]', 'competitive');
+await D.waitForFunction(() => { const u = window.BerxApp.ui.dash; return u && u.stats && u.stats.filters.mode === 'competitive' && u.stats.filters.type === 'all' && !u.loading; }, null, { timeout: 8000 });
+ok((await D.$$('.page .mh-row')).length >= 3, 'Сүүлийн тоглолтууд хэвээр');
+if (SHOTS) { await D.screenshot({ path: SHOTS + '/r1-desktop-home.png', fullPage: true }); }
+
+console.log('\n== Leaderboard (BRP анхдагч)');
+await D.goto(ORIGIN + '/#leaderboard'); await D.waitForSelector('.rk-table', { timeout: 15000 });
+ok(!!(await D.$('[data-action="lb-metric"][data-v="brp"].on')), 'Leaderboard анхдагч: BRP');
 const lbRows = await D.$$eval('.rk-table:not(details .rk-table) tbody tr', e => e.map(r => r.textContent.replace(/\s+/g, ' ')));
 ok(/IMMORTAL #1/.test(lbRows[0]) && /Saraa/.test(lbRows[0]) && /IMMORTAL #2/.test(lbRows[1]) && /Enkh/.test(lbRows[1]), 'leaderboard: IMMORTAL #1, #2 байраар');
 ok(lbRows.some(r => /REAPER|DOMINATOR/.test(r)) && lbRows.some(r => /HUNTER|ROOKIE/.test(r)), 'leaderboard: олон зэрэглэл');
 ok(await D.$eval('.rk-table tr.me', e => /Та/.test(e.textContent)), 'leaderboard: таны мөр тодорсон');
 ok(await D.$eval('.rk-unranked summary', e => /Чансаагүй тоглогчид/.test(e.textContent)), 'чансаагүй тоглогчид тусдаа');
-if (SHOTS) { await D.screenshot({ path: SHOTS + '/r1-desktop-ranking.png', fullPage: true }); }
+if (SHOTS) await D.screenshot({ path: SHOTS + '/r1c-desktop-leaderboard-brp.png', fullPage: true });
+await D.click('[data-action="lb-metric"][data-v="premier"]'); await D.waitForSelector('.podium');
+ok(!!(await D.$('[data-action="lb-metric"][data-v="premier"].on')) && !(await D.$('.rk-table')), 'бусад чансаа (Premier/FACEIT...) сонгож харна');
+await D.click('[data-action="lb-metric"][data-v="brp"]'); await D.waitForSelector('.rk-table');
 // эмблемийн зураг
 if (SHOTS) {
   await D.evaluate(() => { const R = window.BerxRank; const w = document.createElement('div'); w.id = 'em-sheet'; w.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#0b0b0d;display:flex;gap:36px;align-items:center;justify-content:center;flex-wrap:wrap;padding:40px';
@@ -152,13 +191,13 @@ const casRow = await D.$$eval('.mh-row', (e, id) => (e.find(r => r.dataset.id ==
 ok(/CASUAL/.test(casRow) && !/нөхөн/.test(casRow) && !/BRP/.test(casRow), 'нөхөн бүртгээгүй Casual → 0 BRP, шошгогүй');
 
 console.log('\n== profile');
-await D.goto(ORIGIN + '/#ranking'); await D.waitForSelector('.rk-table');
+await D.goto(ORIGIN + '/#leaderboard'); await D.waitForSelector('.rk-table');
 await D.click(`.rk-table [data-action="open-profile"][data-id="${K.id}"]`);
 await D.waitForSelector('.rk-prof .rk-prof-st', { timeout: 8000 });
 txt = await D.$eval('.rk-prof', e => e.textContent.replace(/\s+/g, ' '));
 const kc = await (await fetch(B + '/berx/ranking/users/' + K.id, { headers: { cookie: A.c } })).json();
 ok(txt.includes(kc.player.brp.toLocaleString('en-US')) && txt.includes(kc.player.rankName) && /Оргил/.test(txt) && /Ranked/.test(txt) && /Win rate/.test(txt) && /Сүүлийн/.test(txt), 'профайл: зэрэглэл, BRP, оргил, ranked тоо, win rate, сүүлийн өөрчлөлт');
-ok(!!(await D.$('.rk-prof a[href="#ranking"]')) && !!(await D.$('.rk-prof a[href="#matches"]')), 'профайл: чансаа / тоглолтын түүх холбоос');
+ok(!!(await D.$('.rk-prof a[href="#leaderboard"]')) && !!(await D.$('.rk-prof a[href="#matches"]')) && !(await D.$('.modal [data-action="invite-member"]')), 'профайл: чансаа / тоглолтын түүх холбоос, "Тоглолтод урих" алга');
 if (SHOTS) await D.screenshot({ path: SHOTS + '/r4-desktop-profile.png' });
 await D.click('.modal .x'); await D.waitForTimeout(150);
 
@@ -173,7 +212,7 @@ await D.reload(); await D.waitForSelector('.modal .rk-up', { timeout: 10000 });
 ok(await D.$eval('.modal .rk-up', e => /Зэрэглэл (ахилаа|буурлаа)/.test(e.textContent)), 'шинэ зэрэглэл → мэдэгдэл (Зэрэглэл ахилаа)');
 if (SHOTS) await D.screenshot({ path: SHOTS + '/r5-desktop-rank-up.png' });
 await D.click('.modal [data-action="close-modal"].btn'); await D.waitForTimeout(200);
-await D.reload(); await D.waitForSelector('.rk-card'); await D.waitForTimeout(800);
+await D.reload(); await D.waitForSelector('.page'); await D.waitForTimeout(800);
 ok(!(await D.$('.modal .rk-up')), 'хаасны дараа дахин гарахгүй');
 
 /* ---------- Server: Ranked/Casual ---------- */
@@ -205,11 +244,13 @@ ok(!(await Kp.$('[data-action="admin-tab"][data-v="ranking"]')), 'энгийн �
 /* ---------- mobile ---------- */
 console.log('\n== mobile 390');
 const M = await page(A, { width: 390, height: 844 }, 'mobile');
-await M.goto(ORIGIN + '/#ranking'); await M.waitForSelector('.rk-card'); await M.waitForTimeout(500);
+await M.goto(ORIGIN + '/#dashboard'); await M.waitForSelector('.db-brp .db-bar'); await M.waitForSelector('.db-perf', { timeout: 15000 }); await M.waitForTimeout(500);
 await M.click('.modal [data-action="close-modal"].btn').catch(() => {});
-ok(await M.evaluate(() => document.documentElement.scrollWidth <= 390), 'mobile ranking: хэвтээ scroll алга');
-ok(await M.$$eval('.rk-card, .rk-table', e => e.every(x => x.getBoundingClientRect().right <= 392)), 'mobile: карт, жагсаалт дэлгэцэнд багтана');
-if (SHOTS) { await M.screenshot({ path: SHOTS + '/r8-mobile-ranking.png' }); await M.screenshot({ path: SHOTS + '/r9-mobile-ranking-full.png', fullPage: true }); }
+ok(await M.evaluate(() => document.documentElement.scrollWidth <= 390), 'mobile нүүр: хэвтээ scroll алга');
+ok(await M.$$eval('.db-brp, .db-perf, .db-other, .db-filters', e => e.every(x => x.getBoundingClientRect().right <= 392)), 'mobile: BRP карт, статистик дэлгэцэнд багтана');
+if (SHOTS) { await M.screenshot({ path: SHOTS + '/r8-mobile-home.png' }); await M.screenshot({ path: SHOTS + '/r9-mobile-home-full.png', fullPage: true }); }
+await M.goto(ORIGIN + '/#leaderboard'); await M.waitForSelector('.rk-table');
+ok(await M.evaluate(() => document.documentElement.scrollWidth <= 390), 'mobile leaderboard (BRP): хэвтээ scroll алга');
 await M.goto(ORIGIN + '/#matches'); await M.waitForSelector('.mh-row');
 ok(await M.evaluate(() => document.documentElement.scrollWidth <= 390) && await M.$$eval('.mh-row', e => e.slice(0, 5).every(r => r.getBoundingClientRect().right <= 390)), 'mobile Match History: RANKED шошготой мөр дэлгэцэнд');
 if (SHOTS) await M.screenshot({ path: SHOTS + '/r10-mobile-match-history.png' });
@@ -221,7 +262,8 @@ await M.goto(ORIGIN + '/#admin'); await M.waitForSelector('[data-action="admin-t
 ok(await M.evaluate(() => document.documentElement.scrollWidth <= 390), 'mobile admin чансаа: хэвтээ scroll алга');
 if (SHOTS) await M.screenshot({ path: SHOTS + '/r12-mobile-admin-ranking.png', fullPage: true });
 
-for (const route of ['dashboard', 'stats', 'leaderboard', 'server', 'matches', 'ranking', 'admin']) { await D.goto(ORIGIN + '/#' + route); await D.waitForTimeout(600); ok((await D.$eval('.page', e => e.dataset.page)) === route, 'хуудас render: ' + route); }
+for (const route of ['dashboard', 'stats', 'leaderboard', 'server', 'matches', 'admin']) { await D.goto(ORIGIN + '/#' + route); await D.waitForTimeout(600); ok((await D.$eval('.page', e => e.dataset.page)) === route, 'хуудас render: ' + route); }
+for (const old of ['ranking', 'invite', 'awards']) { await D.goto(ORIGIN + '/#' + old); await D.waitForTimeout(500); ok((await D.$eval('.page', e => e.dataset.page)) === 'dashboard', `хуучин #${old} холбоос → Нүүр`); }
 ok(errors.length === 0, 'console/page алдаа алга' + (errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''));
 console.log(`\n${pass} passed, ${fail} failed`);
 await browser.close(); for (const p of procs) p.kill();

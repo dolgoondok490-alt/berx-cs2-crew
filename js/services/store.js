@@ -31,9 +31,9 @@
       presence: clone(M.PRESENCE),
       invites: clone(M.INVITES),
       notifications: [
-        { id: 'n1', text: 'DOK өнөө оройн FACEIT урилга илгээлээ', icon: '📨', link: 'invite', date: Date.now() - 4 * 3600000, read: false },
-        { id: 'n2', text: 'Kaze урилгыг зөвшөөрлөө 🔥', icon: '✅', link: 'invite', date: Date.now() - 3.5 * 3600000, read: false },
-        { id: 'n3', text: 'Энэ долоо хоногийн Awards — CHICKEN санал хураалт нээгдлээ 🐔', icon: '🏆', link: 'awards', date: Date.now() - 20 * 3600000, read: true }
+        { id: 'n1', text: 'DOK өнөө оройн FACEIT урилга илгээлээ', icon: '📨', link: 'dashboard', date: Date.now() - 4 * 3600000, read: false },
+        { id: 'n2', text: 'Kaze урилгыг зөвшөөрлөө 🔥', icon: '✅', link: 'matches', date: Date.now() - 3.5 * 3600000, read: false },
+        { id: 'n3', text: 'Энэ долоо хоногийн Awards — CHICKEN санал хураалт нээгдлээ 🐔', icon: '🏆', link: 'leaderboard', date: Date.now() - 20 * 3600000, read: true }
       ],
       chat: clone(M.CHAT),
       lastExcuse: {},                      // { userId: 'хамгийн сүүлийн шалтаг' }

@@ -1,7 +1,7 @@
 name: BERX RANKED & BRP
 on:
   push:
-    branches: ['ranked-aim-guard-fix', 'ranked-roster-fix', 'server-whitelist', 'roster-backfill', 'berx-ranking-v1', 'ranking-db-hardening', 'main']
+    branches: ['brp-home', 'ranked-aim-guard-fix', 'ranked-roster-fix', 'server-whitelist', 'roster-backfill', 'berx-ranking-v1', 'ranking-db-hardening', 'main']
     paths: ['lib/**', 'agent/**', 'server/**', 'js/**', 'css/**', 'index.html', 'supabase/**', 'scripts/**', 'docs/historical-import/**', 'tests/**', '.github/workflows/ranking.yml']
   workflow_dispatch:
 permissions:
@@ -25,7 +25,7 @@ jobs:
       - name: Syntax check
         run: for f in agent/*.js lib/*.js js/pages/*.js js/app.js js/ui/*.js tests/server/fake-cs2.js tests/skins/fake-supabase.js; do node --check "$f" || exit 1; done
       - name: Ranking unit (formula, ranges, eligibility, ledger mirror, leaderboard, agent lock, site checks)
-        run: node tests/ranking/unit.mjs
+        run: node tests/ranking/unit.mjs && node tests/ranking/brp-stats.mjs
       - name: Ranking SQL on real PostgreSQL 16 (RLS, ledger immutability, atomic, concurrency, rollback, JS mirror = SQL)
         run: node tests/ranking/sql.mjs
       - name: Ranking DB hardening (007) on real PostgreSQL 16
