@@ -102,8 +102,15 @@ console.log('\n== 🏆 Тэмцээн (зөвхөн багийн гишүүд)')
 await act(A, 'server.access', { faceit: false });
 ok((await act(T, 'server.join', { team: 'CT' })).s === 200 && (await act(E, 'server.join', { team: 'T' })).s === 200, 'Tuya → Баг 1, Errr → Баг 2');
 ok((await act(A, 'server.access', { mode: 'tournament' })).s === 200, 'admin: Тэмцээний горим');
-ok(await until(() => wl().split('\n').filter(l => /^7656/.test(l)).sort().join(',') === [S(1), S(3), S(4)].sort().join(',') ? true : null, 25000), 'whitelist.cfg = admin + хоёр багийн гишүүд (Tuya, Errr); бусад гишүүн алга');
-ok((await srv(T)).serverMode.canJoin === true && (await srv(K)).serverMode.canJoin === false && /тэмцээний/.test((await srv(K)).serverMode.why), 'багийн гишүүн орж чадна, багт ороогүй гишүүнд «Зөвхөн тэмцээний багийн гишүүд»');
+ok(await until(() => wl().split('\n').filter(l => /^7656/.test(l)).join(',') === S(1) ? true : null, 25000), 'veto-оос ӨМНӨ: whitelist.cfg = зөвхөн admin (багт орсон ч орохгүй)');
+ok((await srv(T)).serverMode.canJoin === false && /veto дууссаны дараа/.test((await srv(T)).serverMode.why), 'багийн гишүүнд: «Map veto дууссаны дараа нээгдэнэ»');
+await act(A, 'series.setup', { format: 'bo1' }); await act(A, 'series.veto_start', {});
+for (const [u, m] of [[T, 'nuke'], [E, 'cache'], [T, 'anubis'], [E, 'dust2'], [T, 'ancient']]) await act(u, 'series.veto', { map: m });
+ok((await srv(T)).serverMode.canJoin === false, 'veto дуусаагүй (5/6) — одоо ч орохгүй');
+await act(E, 'series.veto', { map: 'inferno' });
+ok((await srv(A)).series.status === 'ready', 'veto дууссан (BO1 → Mirage)');
+ok(await until(() => wl().split('\n').filter(l => /^7656/.test(l)).sort().join(',') === [S(1), S(3), S(4)].sort().join(',') ? true : null, 25000), 'veto-ийн ДАРАА: whitelist.cfg = admin + хоёр багийн гишүүд (Tuya, Errr)');
+ok((await srv(T)).serverMode.canJoin === true && (await srv(K)).serverMode.canJoin === false && /тэмцээний/.test((await srv(K)).serverMode.why), 'багийн гишүүн одоо орж чадна, багт ороогүй гишүүнд «Зөвхөн тэмцээний багийн гишүүд»');
 await players([P(2, 1, 'DOK'), P(7, 3, 'Tuya'), P(8, 5, 'Newbie')]);
 ok(await until(async () => { const c = await ctl(); return c.kicked.includes('8') && c.players.some(p => p.name === 'Tuya') ? c : null; }, 20000), 'тэмцээн: багт ороогүй гишүүн (Newbie)-г гаргасан, багийн гишүүн үлдсэн');
 

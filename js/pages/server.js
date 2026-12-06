@@ -60,7 +60,7 @@
       <div class="srv-modes">
         ${opt('closed', '🔒 Хаалттай', 'Зөвхөн админ орно. Сервер асахад анхдагчаар.')}
         ${opt('casual', '🎮 Энгийн тоглолт', `Бүх бүртгэлтэй гишүүн (${a.registered} хүн Steam холбосон) чөлөөтэй орно.`)}
-        ${opt('tournament', '🏆 Тэмцээн', 'Зөвхөн BERX TOURNAMENT-ийн хоёр багийн гишүүд (+spectator, админ).')}
+        ${opt('tournament', '🏆 Тэмцээн', 'Map veto дууссаны дараа зөвхөн BERX TOURNAMENT-ийн хоёр багийн гишүүд (+spectator) орно. Түүнээс өмнө зөвхөн админ.')}
       </div>
       <div class="dim" style="font-size:12px;margin-top:8px">Одоо серверт орж болох: <b>${a.allowed}</b> хүн. Жагсаалтад ороогүй хүн серверт байвал автоматаар гаргана (≈10–30 сек).${!a.adminsLinked ? ' <span class="loss">⚠ Админ Steam холбоогүй тул «Хаалттай» горимд whitelist ажиллахгүй.</span>' : ''}</div>
     </div>`;
@@ -88,7 +88,7 @@
         <div class="srv-score">${s.score ? `<span class="ct">CT</span><b class="ct">${s.score.ct}</b><span class="dim">:</span><b class="t">${s.score.t}</b><span class="t">T</span>` : '<span class="dim">Оноо —</span>'}</div>
       </div>
       ${d.connect && d.serverMode && !d.serverMode.canJoin ? `<div class="row wrap mt" style="gap:10px"><button class="btn lg" disabled>🔒 ${esc(d.serverMode.why || 'Сервер хаалттай')}</button>
-        <span class="dim" style="font-size:12.5px">${d.serverMode.mode === 'closed' ? 'Админ серверийг нээхийг хүлээнэ үү.' : 'Энэ тоглолтод зөвхөн тэмцээний хоёр багийн гишүүд орно.'}</span></div>`
+        <span class="dim" style="font-size:12.5px">${d.serverMode.mode === 'closed' ? 'Админ серверийг нээхийг хүлээнэ үү.' : /veto/.test(d.serverMode.why || '') ? 'Баг хуваагдаж, ахлагчид map сонгосны дараа багийн гишүүдэд холбогдох товч идэвхжинэ.' : 'Энэ тоглолтод зөвхөн тэмцээний хоёр багийн гишүүд орно.'}</span></div>`
       : d.connect ? `<div class="row wrap mt" style="gap:10px">
         <a class="btn primary lg" href="${esc(d.connect.steamUrl)}">${icon('game')} Серверт холбогдох</a>
         <button class="btn lg" data-action="srv-copy" data-text="${esc(d.connect.command)}">${icon('copy')} Connect команд хуулах</button>
