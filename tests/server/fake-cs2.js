@@ -102,8 +102,11 @@ function restartGame() { S.score = { ct: 0, t: 0 }; S.played = 0; S.over = false
 function run(body) {
   log(body);
   const c = body.trim(), w = c.split(/\s+/);
-  if (c === 'status_json') return JSON.stringify({ server: { map: S.map, hostname: 'BERX ARENA', clients: S.players } });
-  if (c === 'status') return `hostname: BERX ARENA\n[1: ${S.map} | main lump | mapload]`;
+  // realStatus: жинхэнэ CS2-тэй адил — status_json-д userid/баг байхгүй; энгийн status-д userid + нэрийн мөр
+  if (c === 'status_json') return JSON.stringify({ server: { map: S.map, hostname: 'BERX ARENA', clients: S.realStatus ? S.players.map(p => ({ name: p.name, steamid64: p.steamid64, bot: !!p.bot })) : S.players } });
+  if (c === 'status') return `hostname: BERX ARENA\n[1: ${S.map} | main lump | mapload]` + (S.realStatus ? '\n---------players--------\n  id     time ping loss      state   rate adr name\n65535 [NoChan]    0    0 challenging      0unknown \'\'\n'
+    + S.players.map(p => `    ${p.userid}    02:34   23    0     active 786432 ${p.bot ? 'BOT' : '10.0.0.' + p.userid + ':27005'} '${p.name}'`).join('\n') : '');
+  if (w[0] === 'kickid' && /^\d+$/.test(w[1] || '')) { const n = S.players.length; S.players = S.players.filter(p => String(p.userid) !== w[1]); S.kicked = (S.kicked || []).concat(w[1]); return n === S.players.length ? 'kickid: no user' : ''; }
   if (c === 'css_plugins list') return '[#1:LOADED]: "MatchZy"\n[#2:LOADED]: "WeaponPaints"';
   if (c === 'maps *') return 'de_mirage.vpk de_dust2.vpk de_inferno.vpk de_nuke.vpk de_ancient.vpk de_anubis.vpk de_cache.vpk';
   if (w[0] === 'changelevel') { loadMap(w[1]); return ''; }
@@ -192,6 +195,7 @@ http.createServer(async (req, res) => {
   if (u.pathname === '/emit-raw') { const t = body; for (const x of S.logHttp) await fetch(x, { method: 'POST', body: t }).catch(() => {}); res.writeHead(200); return res.end('{}'); }
   if (u.pathname === '/set-players') { S.players = JSON.parse(body); res.writeHead(200); return res.end('{}'); }
   if (u.pathname === '/fail-next') S.failNext = true;
+  if (u.pathname === '/real-status') { S.realStatus = u.searchParams.get('on') === '1'; res.writeHead(200); return res.end('{}'); }
   if (u.pathname === '/guard') {
     const q = (k) => u.searchParams.get(k);
     if (q('installed') !== null) { S.guard.installed = q('installed') === '1'; if (!S.guard.installed) S.guard.enforcing = false; }
@@ -213,7 +217,7 @@ http.createServer(async (req, res) => {
   if (u.pathname === '/map-every-round') S.everyRound = u.searchParams.get('v') !== '0';
   if (u.pathname === '/exec-sleep') { Object.assign(cv, { mp_maxrounds: '24', mp_freezetime: '15', mp_ct_default_primary: '', mp_t_default_primary: '' }); log('#MATCHZY sleep.cfg (manual)'); }
   res.writeHead(200, { 'content-type': 'application/json' });
-  res.end(JSON.stringify({ map: S.map, autostart: S.autostart, busy: Date.now() < S.busyUntil, cv, sleepAt: S.sleepAt, restarts: S.restarts, configLog: S.configLog.slice(-200), players: S.players,
+  res.end(JSON.stringify({ map: S.map, autostart: S.autostart, busy: Date.now() < S.busyUntil, cv, sleepAt: S.sleepAt, restarts: S.restarts, configLog: S.configLog.slice(-200), players: S.players, kicked: S.kicked || [],
     logOn: S.logOn, logHttp: S.logHttp, score: S.score, played: S.played, over: S.over, gameOvers: S.gameOvers,
     mapCmds: S.mapCmds, spawns: S.spawns.slice(-60), roundEnds: S.roundEnds.slice(-60), cheatsWindows: S.cheatsWindows.slice(-200), cheatsOnAt: S.cheatsOnAt, guard: S.guard, rconConnections: S.rconConnections }));
 }).listen(+ctlPort, '127.0.0.1');

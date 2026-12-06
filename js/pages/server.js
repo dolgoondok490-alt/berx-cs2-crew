@@ -234,6 +234,20 @@
     </div>`;
   }
 
+  // Серверийн хандалт: зөвхөн бүртгэлтэй тоглогч (MatchZy whitelist) + FACEIT cheat-ban шүүлтүүр
+  function accessBox(d) {
+    const a = d.access; if (!a) return '';
+    const seg = (key, on, extra) => `<div class="seg"><button class="${on ? 'on' : ''}" data-action="srv-access" data-key="${key}" data-v="1" ${extra || ''}>ON</button><button class="${!on ? 'on' : ''}" data-action="srv-access" data-key="${key}" data-v="0">OFF</button></div>`;
+    return `<div class="adm-box mt">
+      <h4>🛡 Серверийн хандалт</h4>
+      <div class="adm-row"><span>Зөвхөн бүртгэлтэй тоглогч <span class="dim">(${a.registered} хүн Steam-ээ холбосон${a.unlinked ? ` · ${a.unlinked} холбоогүй` : ''})</span></span>${seg('whitelist', a.whitelist)}</div>
+      <div class="dim" style="font-size:11.5px;margin:-2px 0 8px">Асаалттай үед BERX сайтад бүртгүүлж Steam-ээ холбоогүй хүн серверт орж чадахгүй (MatchZy whitelist); аль хэдийн байгаа бол серверээс гаргана.</div>
+      <div class="adm-row"><span>FACEIT cheat-ban шүүлтүүр ${a.faceit ? `<span class="dim">(${a.checked}/${a.registered} шалгасан${a.noFaceit ? ` · ${a.noFaceit} FACEIT-гүй` : ''})</span>` : ''}</span>${seg('faceit', a.faceit, a.faceitKey ? '' : 'disabled title="FACEIT_API_KEY тохируулаагүй"')}</div>
+      <div class="dim" style="font-size:11.5px;margin:-2px 0 6px">FACEIT дээр идэвхтэй cheat ban-тай тоглогчийг оруулахгүй. FACEIT данс байхгүй эсвэл API хариу өгөхгүй бол блоклохгүй.</div>
+      ${a.blocked && a.blocked.length ? `<div class="note warn">⛔ FACEIT cheat-ban: ${a.blocked.map(b => `<b>${esc(b.nick)}</b> <span class="dim">(${esc(b.reason)})</span>`).join(', ')}</div>` : ''}
+    </div>`;
+  }
+
   function adminPanel(d) {
     const s = d.server || {}, f = ui().form, dis = d.online ? '' : 'disabled';
     const st = s.settings || {};
@@ -280,6 +294,7 @@
           ${live.length ? live.map(p => `<div class="adm-row"><span>${esc(p.name)} ${p.team ? `<span class="chip" style="height:18px;font-size:10px">${p.team}</span>` : ''}</span>${p.steamId ? `<button class="btn sm danger" data-action="srv-kick" data-steam="${p.steamId}" data-name="${esc(p.name)}" ${dis}>Kick</button>` : '<span class="dim" style="font-size:11px">SteamID алга</span>'}</div>`).join('') : '<div class="dim" style="font-size:12.5px">Серверт тоглогч алга</div>'}
         </div>
       </div>
+      ${accessBox(d)}
       <h4 class="mt">Командын түүх</h4>
       <div class="cmd-log">${(d.commands || []).length ? d.commands.map(c => `<div class="cmd-row"><span class="chip ${c.status === 'done' ? 'win' : c.status === 'failed' ? 'loss' : 'warn'}" style="height:20px;font-size:10.5px">${c.status}</span><b>${esc(c.label)}</b><span class="dim mono">${esc(Object.values(c.args || {}).join(' '))}</span><span class="dim" style="margin-left:auto;font-size:11px">${U.timeAgo(c.createdAt)}</span>${c.output && c.status === 'failed' ? `<div class="loss" style="width:100%;font-size:11.5px">${esc(c.output)}</div>` : ''}</div>`).join('') : '<div class="dim" style="font-size:12.5px">Команд алга</div>'}</div>
     </div>`;
@@ -334,6 +349,12 @@
     'aim-stop'() {
       const map = document.getElementById('aim-back-map')?.value || 'mirage';
       window.BerxApp.confirm(`AIM-ийг дуусгаж, өмнөх серверийн тохиргоог сэргээн ${A.mapInfo(map).name} (Competitive) руу шилжих үү?`, () => { ui().tab = 'competitive'; cmd('aim_stop', { map }, 'Competitive руу буцах'); });
+    },
+    'srv-access'(el) {
+      const key = el.dataset.key, on = el.dataset.v === '1';
+      const msg = key === 'whitelist' ? (on ? 'Зөвхөн BERX сайтад бүртгэлтэй (Steam холбосон) хүн серверт орно. Бүртгэлгүй хүн серверт байгаа бол гаргана. Асаах уу?' : 'Whitelist-ийг унтраавал хэн ч серверт орж чадна. Унтраах уу?')
+        : (on ? 'FACEIT дээр идэвхтэй cheat ban-тай тоглогчийг серверт оруулахгүй. Асаах уу?' : 'FACEIT cheat-ban шүүлтүүрийг унтраах уу?');
+      window.BerxApp.confirm(msg, () => act('server.access', { [key]: on }, 'Серверийн хандалт шинэчлэгдлээ'));
     },
     'srv-kick'(el) { window.BerxApp.confirm(`${el.dataset.name}-г серверээс kick хийх үү?`, () => cmd('kick', { steamId: el.dataset.steam }, 'Kick')); },
     'srv-copy'(el) { (navigator.clipboard?.writeText(el.dataset.text) || Promise.reject()).then(() => window.BerxApp.toast('Connect команд хуулагдлаа — CS2 console-д paste хийнэ (~ товч)', '📋')).catch(() => window.BerxApp.toast('Хуулах боломжгүй', '⚠️')); }

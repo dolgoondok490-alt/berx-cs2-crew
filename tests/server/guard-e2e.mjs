@@ -159,6 +159,21 @@ ok(!launcherSaysError(L0) && (await srv(A)).online, 'бүх татгалзлын
 rm = await rematch(false);
 ok(rm.c && rm.c.status === 'done', 'Casual AIM Guard-гүйгээр хэвийн');
 
+/* ---------- 6b. Kick — жинхэнэ CS2 status (status_json-д userid/баг байхгүй) ---------- */
+console.log('\n== kick (real CS2 status format)');
+await fetch(CTL + '/real-status?on=1');
+await players([{ userid: 4, name: 'Tootooroo', steamid64: S(41), team: 3 }, { userid: 5, name: 'Kuush', steamid64: S(42), team: 2 }, { userid: 6, name: 'Twin', steamid64: S(43), team: 2 }, { userid: 7, name: 'Twin', steamid64: S(44), team: 3 }, { userid: 8, name: 'BOT Abe', steamid64: '0', team: 2, bot: true }]);
+await until(async () => { const x = await srv(A); return x.players && x.players.some(p => p.steamId === S(42)); }, 15000);
+ok((fs.readFileSync(agentLog, 'utf8').match(/ℹ status_json тоглогчийн талбарууд: [a-z0-9_,]+\n/g) || []).length === 1 && !/76561198/.test((fs.readFileSync(agentLog, 'utf8').match(/ℹ status_json.*\n/) || [''])[0]), 'status_json-ийн талбарын нэрс нэг удаа log-д (SteamID/утга бичигдэхгүй)');
+t = Date.now(); await cmd(A, 'kick', { steamId: S(42) }); let kc = await cmdDone('kick', t - 1);
+ok(kc && kc.status === 'done' && (await ctl()).kicked.includes('5') && !(await ctl()).players.some(p => p.name === 'Kuush'), 'userid-гүй status_json → status-ийн мөрөөс нэрээр userid олж kick (kickid 5)' + (kc ? ' :: ' + kc.output : ''));
+t = Date.now(); await cmd(A, 'kick', { steamId: S(43) }); kc = await cmdDone('kick', t - 1);
+ok(kc && kc.status === 'failed' && /Ижил нэртэй/.test(kc.output) && !(await ctl()).kicked.includes('6') && !(await ctl()).kicked.includes('7'), 'ижил нэртэй 2 тоглогч → буруу хүнийг kick хийхгүй, тодорхой алдаа' + (kc ? ' :: ' + kc.output : ''));
+t = Date.now(); await cmd(A, 'kick', { steamId: S(99) }); kc = await cmdDone('kick', t - 1);
+ok(kc && kc.status === 'failed' && /серверт олдсонгүй/.test(kc.output), 'серверт байхгүй тоглогч → олдсонгүй');
+ok(!launcherSaysError(L0) && (await srv(A)).online, 'kick-ийн татгалзал launcher/сайтыг OFFLINE болгохгүй');
+await fetch(CTL + '/real-status?on=0');
+
 /* ---------- 7. Heartbeat RCON удааширсан ч тасрахгүй ---------- */
 console.log('\n== heartbeat watchdog');
 t = Date.now(); await cmd(A, 'aim_stop', { map: 'mirage' }); await cmdDone('aim_stop', t - 1);

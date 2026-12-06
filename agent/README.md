@@ -160,6 +160,18 @@ CS2_DIR=C:\cs2-server
 * Ranked AIM нь BERX Guard (`plugins/BerxGuard`) ажиллаж байхад л эхэлнэ; agent өөрөө `css_berx_guard_status/on/off`-оор шалгана. Casual AIM Guard-гүй хэвийн.
 * Шинэчлэх, буцаах, Guard суулгах, flag идэвхжүүлэх: `docs/RANKING.md`.
 
+## v1.5.4 — Серверийн хандалт: whitelist + FACEIT cheat-ban
+* Сайтын **Admin Server Control → 🛡 Серверийн хандалт**:
+  * **Зөвхөн бүртгэлтэй тоглогч** — ON үед agent `cfg/MatchZy/whitelist.cfg`-г BERX сайтад Steam-ээ холбосон гишүүдийн SteamID64-ээр (атомаар) бичиж `matchzy_whitelist_enabled_default true` тавина. MatchZy тоглогч холбогдох бүрт файлыг уншиж, жагсаалтад байхгүйг гаргана. Аль хэдийн серверт байгаа бүртгэлгүй тоглогчийг agent чатад шалтгааныг бичээд kick хийнэ. Шинэ гишүүн бүртгүүлбэл ~10–15 секундэд жагсаалтад орно.
+  * **FACEIT cheat-ban шүүлтүүр** — сайт FACEIT Data API-аар (`FACEIT_API_KEY`) гишүүн бүрийн идэвхтэй ban-ыг 6 цаг тутам шалгана; **cheat**-ийн идэвхтэй ban-тайг whitelist-ээс хасаж, whitelist OFF үед ч серверээс гаргана. Toxicity/leaver ban, FACEIT данс байхгүй, API алдаа → блоклохгүй.
+* Анхны `whitelist.cfg` нэг удаа `whitelist.cfg.berx-original` болж хадгалагдана. Хоосон жагсаалтаар whitelist асаахгүй. MatchZy тохиргоо дахин ачаалагдвал 60 секунд тутам дахин тавина.
+* Шинэ файл `access.js`. DB migration хэрэггүй (тохиргоо `server_state.id='access'`). Шинэчлэх: `windows\update-agent-1.5.4.ps1`.
+
+## v1.5.3 — Kick засвар (`userid тодорхойгүй`)
+* Жинхэнэ CS2-ийн `status_json` тоглогчийн SteamID өгдөг ч userid өгөхгүй → kick бүтэлгүйтдэг байсан. Одоо userid дутуу бол энгийн `status`-ийн мөрөөс (`userid … 'Нэр'`) нэрээр **яг ганц** таарсан үед `kickid <userid>`. Ижил нэртэй хоёр тоглогч байвал буруу хүнийг kick хийхгүй, тодорхой алдаа буцаана. Хуучирсан кэшийг kick-ийн өмнө дахин уншина.
+* `status_json`-ийн тоглогчийн талбаруудын **нэрс** (утга биш) нэг удаа log-д: `ℹ status_json тоглогчийн талбарууд: …` — CS2-ийн бодит бүтцийг шалгахад.
+* Шинэ файл `status.js`. Шинэчлэх: `windows\update-agent-1.5.3.ps1`.
+
 ## v1.5.2 — Ranked roster түгжээний засвар (BRP "roster_size · 0v0")
 * Асуудал: Ranked тоглолтын roster-ийг зөвхөн RCON `status_json`-оос авч, тоглолт эхлэх агшинд түгждэг байсан. Жинхэнэ CS2 сервер дээр SteamID ирээгүй (мөн AIM-д map ачаалсны дараа тоглогчид дахин холбогдоогүй) тул roster **0v0** түгжигдэж, сайт бүх тоглолтыг `roster_size` гэж BRP-гүй болгосон.
 * Одоо: эхлэх агшинд roster бүрэн биш бол түгжээ **pending**. Хоёр баг яг бүрэн болох (Competitive 5v5, AIM 1v1/2v2) анхны агшинд нэг удаа түгжинэ — эх сурвалж: `status_json`, AIM-д CS2 log-ийн SteamID/баг (`[U:1:…]`), Competitive-д MatchZy `round_end`-ийн багийн жагсаалт. Түгжигдсэний дараа өөрчлөгдөхгүй (хожуу орсон тоглогч → сайт `extra_player` шалгалт).
