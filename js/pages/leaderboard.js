@@ -3,7 +3,7 @@
   'use strict';
   const U = window.BerxUI, A = window.BerxAPI;
   const { esc, Avatar, CardHead } = U;
-  const ui = () => (window.BerxApp.ui.lb ||= { metric: 'premier', period: 'all' });
+  const ui = () => (window.BerxApp.ui.lb ||= { metric: 'brp', period: 'all' });   // гол чансаа = BRP; бусдыг сонгож харна
   const PERIODS = [['day', 'Өдөр'], ['week', '7 хоног'], ['month', 'Сар'], ['all', 'Бүх хугацаа']];
 
   function move(r) {
@@ -13,8 +13,21 @@
     return '<span class="mv same">—</span>';
   }
 
+  const RK = () => window.BerxPages.ranking;
+  const metricSeg = (cur) => `<div class="seg"><button class="${cur === 'brp' ? 'on' : ''}" data-action="lb-metric" data-v="brp">BRP</button>${Object.entries(A.METRICS).map(([k, v]) => `<button class="${cur === k ? 'on' : ''}" data-action="lb-metric" data-v="${k}">${v.label}</button>`).join('')}</div>`;
+  // BRP — BERX ARENA серверийн чансаа (сервер тооцоолно)
+  function renderBrp() {
+    const r = RK(), ru = r.ui(), me = A.me();
+    const head = `${U.Hero({ kicker: 'BERX CREW RANKING', title: 'LEADER', accent: 'BOARD' })}<div class="row wrap between mb" style="gap:12px">${metricSeg('brp')}</div>`;
+    if (!A.isLive()) return head + '<div class="card empty-state"><div class="e">🛰️</div>BRP чансаа зөвхөн BERX ARENA сервертэй холбогдсон сайтад харагдана. Дээрээс FACEIT / Premier-ийг сонгож харна уу.</div>';
+    if (ru.error) return head + `<div class="card empty-state"><div class="e">⚠️</div>${esc(ru.error)}<div class="mt"><button class="btn sm outline" data-action="rk-retry">Дахин ачаалах</button></div></div>`;
+    if (!ru.board) { if (!ru.loading) setTimeout(() => r.load(), 0); return head + '<div class="card empty-state"><div class="e">⏳</div>Чансаа ачаалж байна...</div>'; }
+    return head + r.boardCard(ru.board, me && me.id);
+  }
+
   function render() {
     const u = ui(), me = A.me();
+    if (u.metric === 'brp') return renderBrp();
     const rows = A.leaderboard(u.metric, u.period);
     const def = A.METRICS[u.metric];
     const top = rows.slice(0, 3);
@@ -24,7 +37,7 @@
     return `
       ${U.Hero({ kicker: 'BERX CREW RANKING', title: 'LEADER', accent: 'BOARD' })}
       <div class="row wrap between mb" style="gap:12px">
-        <div class="seg">${Object.entries(A.METRICS).map(([k, v]) => `<button class="${u.metric === k ? 'on' : ''}" data-action="lb-metric" data-v="${k}">${v.label}</button>`).join('')}</div>
+        ${metricSeg(u.metric)}
         <div class="row" style="gap:8px">${U.DemoTag()}<div class="seg">${PERIODS.map(([k, l]) => `<button class="${u.period === k ? 'on' : ''}" data-action="lb-period" data-v="${k}">${l}</button>`).join('')}</div></div>
       </div>
       ${ratingMetric && u.period !== 'all' ? `<div class="note mb">ℹ️ ${def.label} нь одоогийн утга. Хугацааны шүүлтүүр нь rank-ийн өөрчлөлтийг (сум) тооцоход ашиглагдана.</div>` : ''}
@@ -57,8 +70,13 @@
       </div>`;
   }
   const actions = {
-    'lb-metric'(el) { ui().metric = el.dataset.v; return true; },
-    'lb-period'(el) { ui().period = el.dataset.v; return true; }
+    'lb-metric'(el) { ui().metric = el.dataset.v; if (el.dataset.v === 'brp' && A.isLive()) { const r = RK(); if (!r.ui().board && !r.ui().loading) r.load(); } return true; },
+    'lb-period'(el) { ui().period = el.dataset.v; return true; },
+    'rk-retry'() { const r = RK(); r.ui().error = null; r.load(); return true; },
+    'lb-metric-brp-load'() { RK().load(); }
   };
-  window.BerxPages.leaderboard = { render, actions };
+  // mount нь render бүрт дуудагддаг → нэг зочлолтод нэг л удаа (эсвэл 60 сек-ээс хуучин бол) ачаална
+  function mount() { const r = RK(), u = ui(); if (u.metric !== 'brp' || !A.isLive() || !r || r.ui().loading) return; if (u.visitAt && Date.now() - u.visitAt < 60000) return; u.visitAt = Date.now(); r.load(); }
+  function unmount() { ui().visitAt = 0; }
+  window.BerxPages.leaderboard = { render, actions, mount, unmount };
 })();

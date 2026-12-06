@@ -327,7 +327,7 @@ if (process.env.CHECK_REMOTE_IMAGES === '1') {
   ok(rem.length > 0 && rem.every(i => i.w > 0), `сонгосон skin-ий Steam зураг ачаалагдсан (${rem.length})`);
 }
 console.log('\n== other pages');
-for (const route of ['dashboard', 'invite', 'stats', 'leaderboard', 'awards', 'admin', 'server', 'skins']) {
+for (const route of ['dashboard', 'stats', 'leaderboard', 'admin', 'server', 'skins']) {
   await D.goto(B + '/#' + route); await D.waitForTimeout(900);
   const txt = await D.$eval('.page', e => e.innerText.length).catch(() => 0);
   ok(txt > 40 && (await D.$eval('.page', e => e.dataset.page)) === route, `хуудас render хийгдсэн: ${route} (${txt} тэмдэгт)`);

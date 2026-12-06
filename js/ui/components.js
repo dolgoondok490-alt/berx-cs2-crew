@@ -62,6 +62,7 @@
     image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
     heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>',
     dice: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.2"/><circle cx="16" cy="16" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="16" cy="8" r="1.2"/><circle cx="8" cy="16" r="1.2"/>',
+    alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
     vote: '<path d="m9 12 2 2 4-4"/><rect x="3" y="3" width="18" height="18" rx="2"/>',
     crown: '<path d="m2 18 2-11 5 5 3-7 3 7 5-5 2 11Z"/>',
@@ -114,12 +115,9 @@
 
   const NAV = [
     { id: 'dashboard', label: 'Нүүр', ic: 'home' },
-    { id: 'invite', label: 'Тоглох урилга', ic: 'invite' },
     { id: 'stats', label: 'Статистик', ic: 'stats' },
     { id: 'leaderboard', label: 'Leaderboard', ic: 'trophy' },
-    { id: 'awards', label: 'Awards', ic: 'crown' },
     { id: 'server', label: 'SERVER', ic: 'server' },
-    { id: 'ranking', label: 'BERX RANKING', ic: 'rank' },
     { id: 'matches', label: 'Тоглолтын түүх', ic: 'history' },
     { id: 'skins', label: 'SKIN INVENTORY', ic: 'skins', feature: 'skins' }
   ];
@@ -129,16 +127,10 @@
     return `
       <a class="brand" href="#dashboard" aria-label="BERX CS2 CREW — Нүүр"><img class="brand-logo" src="assets/brand/berx-logo-192.png" alt="BERX" width="54" height="54"><div class="brand-txt"><div class="logo">BERX</div><div class="sub">CS2 CREW</div></div></a>
       <nav class="nav">
-        ${navItems().map(n => `<a href="#${n.id}" class="${route === n.id ? 'active' : ''}">${icon(n.ic)}<span>${n.label}</span>${n.id === 'invite' && ctx.pendingInvites ? `<span class="badge">${ctx.pendingInvites}</span>` : ''}</a>`).join('')}
+        ${navItems().map(n => `<a href="#${n.id}" class="${route === n.id ? 'active' : ''}">${icon(n.ic)}<span>${n.label}</span></a>`).join('')}
         <div class="nav-sep"></div>
         <a href="#admin" class="${route === 'admin' ? 'active' : ''}">${icon('gear')}<span>Тохиргоо</span></a>
       </nav>
-      <div class="side-status">
-        <div class="row between"><span class="muted" style="font-size:12px">${icon('clock', 'dim').replace('<svg', '<svg style="width:14px;height:14px"')} Багийн төлөв</span>${DemoTag('LOCAL')}</div>
-        <div class="big"><span class="accent">${Math.min(5, ctx.readyCount)}</span><span class="dim"> / 5</span></div>
-        <div class="muted" style="font-size:11.5px">Өнөө орой тоглох бэлэн</div>
-        <div class="bars5">${[0, 1, 2, 3, 4].map(i => `<i class="${i < ctx.readyCount ? 'on' : ''}"></i>`).join('')}</div>
-      </div>
       <div class="side-motto">BAD AIM.<br>LOW ELO.<span></span></div>`;
   }
 
@@ -314,7 +306,7 @@
           <div class="card" style="padding:14px">${CardHead('history', 'Сүүлийн 10')}<div class="wl-row" style="grid-template-columns:repeat(5,1fr)">${s.last10.map(WLChip).join('')}</div></div>
         </div>
         <div class="row wrap mt">
-          ${m.id !== meId ? `<button class="btn primary" data-action="invite-member" data-id="${m.id}">${icon('send')} Тоглолтод урих</button>` : `<button class="btn primary" data-action="go" data-route="admin" data-tab="profile">${icon('edit')} Профайл засах</button>`}
+          ${m.id === meId ? `<button class="btn primary" data-action="go" data-route="admin" data-tab="profile">${icon('edit')} Профайл засах</button>` : ''}
           <button class="btn" data-action="go" data-route="stats" data-member="${m.id}">${icon('stats')} Бүтэн статистик</button>
           <a class="btn ghost" href="https://steamcommunity.com/profiles/${esc(m.steamId)}" target="_blank" rel="noopener">${icon('ext')} Steam</a>
           <a class="btn ghost" href="https://www.faceit.com/en/players/${esc(m.faceitNick)}" target="_blank" rel="noopener">${icon('ext')} FACEIT</a>

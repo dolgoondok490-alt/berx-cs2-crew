@@ -106,3 +106,55 @@
   .rka-ledger > div { grid-template-columns: 56px minmax(0, 1fr) auto; }
   .rka-ledger > div > span:nth-child(2) { display: none; }
 }
+
+/* ===================== Нүүр: BRP карт + статистик ===================== */
+.db-brp { position: relative; overflow: hidden; background: radial-gradient(120% 140% at 0% 0%, var(--rk-glow, rgba(255,106,0,.18)) 0%, transparent 55%), var(--panel); }
+.db-info { position: absolute; top: 12px; right: 12px; color: #ffcf5a; }
+.db-info svg { width: 20px; height: 20px; }
+.db-brp-main { display: flex; align-items: center; gap: 18px; padding-right: 44px; }
+.db-brp-em { flex: none; filter: drop-shadow(0 6px 22px var(--rk-glow, rgba(0,0,0,.4))); }
+.db-rank { font-size: 30px; line-height: 1.05; margin: 2px 0 4px; }
+.db-brp-val { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.db-brp-val b { font-size: 34px; font-weight: 800; letter-spacing: -.01em; }
+.db-brp-val > span:first-of-type { color: var(--muted); font-weight: 700; font-size: 13px; }
+.db-prog { margin-top: 16px; }
+.db-prog-lbl { font-size: 12.5px; margin-bottom: 7px; gap: 10px; flex-wrap: wrap; }
+.db-bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,.07); overflow: hidden; border: 1px solid var(--line); }
+.db-bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--accent), #ffb15c); box-shadow: 0 0 12px rgba(255,106,0,.45); transition: width .6s var(--ease); }
+.db-brp-st { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.db-brp-st b { display: block; font-size: 17px; margin-top: 2px; }
+.db-ranks { display: grid; gap: 8px; }
+.db-rank-row { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px solid var(--line); }
+
+.db-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+.db-f { display: grid; gap: 5px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.db-f select { height: 40px; }
+.db-perf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 26px; padding: 18px; border-radius: 12px; background: rgba(255,255,255,.025); border: 1px solid var(--line); transition: opacity .2s; }
+.db-perf.loading { opacity: .55; }
+.db-m { padding: 12px 14px; border-radius: 10px; }
+.db-m:hover { background: rgba(255,255,255,.035); }
+.db-m-v { display: flex; align-items: baseline; gap: 6px; }
+.db-m-v b { font-size: 18px; font-weight: 800; }
+.db-m-l { font-size: 12px; color: var(--muted); margin: 2px 0 10px; }
+.db-d { font-size: 12.5px; font-weight: 700; }
+.db-d.up { color: var(--win); } .db-d.down { color: var(--loss); }
+.db-seg { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; height: 12px; align-items: center; }
+.db-seg i { height: 3px; border-radius: 2px; background: rgba(255,255,255,.14); }
+.db-seg i.mid { background: #fff; } .db-seg i.hi { background: var(--win); } .db-seg i.lo { background: var(--loss); }
+.db-seg b { position: absolute; top: 0; width: 2px; height: 12px; margin-left: -1px; background: #fff; border-radius: 1px; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+.db-seg.off { opacity: .45; }
+.db-other { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.db-o { padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line-2); background: rgba(255,255,255,.02); }
+.db-o b { display: block; font-size: 19px; }
+.db-o span { font-size: 12px; color: var(--muted); }
+.db-note { font-size: 11.5px; margin-top: 12px; }
+@media (max-width: 900px) {
+  .db-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .db-perf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; padding: 12px; }
+  .db-other { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .db-brp-st { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 520px) {
+  .db-brp-main { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .db-perf { grid-template-columns: 1fr; }
+}
