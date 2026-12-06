@@ -1,7 +1,7 @@
 name: BERX ARENA server + Workshop/AIM
 on:
   push:
-    branches: ['quick-fixes', 'brp-home', 'ranked-aim-guard-fix', 'ranked-roster-fix', 'server-whitelist', 'roster-backfill', 'berx-ranking-v1', 'workshop-aim', 'main', 'stats-fix', 'workshop-map-replace', 'skin-team-filter-admin-settings', 'berx-match-history-v1']
+    branches: ['server-series', 'quick-fixes', 'brp-home', 'ranked-aim-guard-fix', 'ranked-roster-fix', 'server-whitelist', 'roster-backfill', 'berx-ranking-v1', 'workshop-aim', 'main', 'stats-fix', 'workshop-map-replace', 'skin-team-filter-admin-settings', 'berx-match-history-v1']
     paths: ['lib/**', 'agent/**', 'server/**', 'js/**', 'css/**', 'tests/server/**', 'tests/skins/fake-supabase.js', 'tests/stats/**', '.github/workflows/arena.yml']
   workflow_dispatch:
 permissions:
@@ -28,7 +28,7 @@ jobs:
       - name: Catalog JSON valid
         run: node -e "const a=require('./agent/arena-modes'); const c=a.loadCatalog(); console.log(c.map(m=>m.id+'='+m.workshopId).join(', '))"
       - name: RCON client + BERX Guard unit (fragmented packets, empty/timeout/reconnect, parser, lock)
-        run: node tests/server/rcon-guard-unit.mjs && node tests/server/status-unit.mjs
+        run: node tests/server/rcon-guard-unit.mjs && node tests/server/status-unit.mjs && node tests/server/series-unit.mjs
       - name: BERX Guard end-to-end (real agent + site + fake CS2 with RCON faults)
         run: node tests/server/guard-e2e.mjs
       - name: Server access (whitelist + FACEIT cheat-ban) unit + end-to-end
