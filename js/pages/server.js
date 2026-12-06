@@ -50,6 +50,21 @@
   // "de_cache", "workshop/123/de_cache" → "cache"
   const mapIdOf = (name) => name ? String(name).split('/').pop().replace(/^(de|cs)_/, '') : null;
 
+  // Серверийн горим (admin шийднэ): Хаалттай / Энгийн тоглолт / Тэмцээн
+  const SMODE = { closed: ['🔒 Хаалттай', 'loss'], casual: ['Энгийн тоглолт', 'win'], tournament: ['🏆 Тэмцээн', 'accent'] };
+  const modeChip = (d) => { const m = d.serverMode && SMODE[d.serverMode.mode]; return m ? `<span class="chip ${m[1]}">${m[0]}</span>` : ''; };
+  function modeCard(d) {
+    const a = d.access; if (!a) return '';
+    const opt = (k, title, sub) => `<button class="srv-mode ${a.mode === k ? 'on ' + k : ''}" data-action="srv-mode" data-v="${k}" aria-pressed="${a.mode === k}"><b>${title}</b><span>${sub}</span></button>`;
+    return `<div class="card mt srv-mode-card">${CardHead('lock', 'Серверийн горим', '<span class="chip accent">ADMIN</span>')}
+      <div class="srv-modes">
+        ${opt('closed', '🔒 Хаалттай', 'Зөвхөн админ орно. Сервер асахад анхдагчаар.')}
+        ${opt('casual', '🎮 Энгийн тоглолт', `Бүх бүртгэлтэй гишүүн (${a.registered} хүн Steam холбосон) чөлөөтэй орно.`)}
+        ${opt('tournament', '🏆 Тэмцээн', 'Зөвхөн BERX TOURNAMENT-ийн хоёр багийн гишүүд (+spectator, админ).')}
+      </div>
+      <div class="dim" style="font-size:12px;margin-top:8px">Одоо серверт орж болох: <b>${a.allowed}</b> хүн. Жагсаалтад ороогүй хүн серверт байвал автоматаар гаргана (≈10–30 сек).${!a.adminsLinked ? ' <span class="loss">⚠ Админ Steam холбоогүй тул «Хаалттай» горимд whitelist ажиллахгүй.</span>' : ''}</div>
+    </div>`;
+  }
   function statusCard(d) {
     const s = d.server, me = A.me();
     if (d.demo) return `<div class="card srv-offline"><div class="srv-dot off"></div><div><div class="display" style="font-size:24px">NOT CONFIGURED</div><div class="muted">Энэ бол preview (demo). Бодит сервер зөвхөн Vercel дээрх сайтад холбогдоно.</div></div></div>`;
@@ -64,7 +79,7 @@
       <div class="srv-row">
         <div class="srv-dot on"></div>
         <div><div class="display" style="font-size:22px;color:var(--win)">ONLINE</div><div class="muted" style="font-size:12px">${esc(s.hostname || 'BERX ARENA')}${s.matchzy ? ' · MatchZy' : ''}</div></div>
-        <span class="chip ${phCls}" style="margin-left:auto">${ph}</span>
+        <span style="margin-left:auto" class="row" >${modeChip(d)}${s.phase && s.phase !== 'unknown' ? `<span class="chip ${phCls}">${ph}</span>` : ''}</span>
       </div>
       <div class="srv-grid">
         <div><div class="kpi-label">Map</div><div class="big-num" style="font-size:28px">${esc(mp ? mp.name : (s.map || '—'))}</div></div>
@@ -72,7 +87,9 @@
         <div><div class="kpi-label">Горим</div><div style="font-weight:800;font-size:16px;margin-top:6px">${aim ? `<span class="accent">${esc(aimLabel(aim))}</span>` : esc(MODE[s.mode] || s.mode || '—')}</div>${ws ? '<div class="dim" style="font-size:11.5px">Steam Workshop map</div>' : ''}</div>
         <div class="srv-score">${s.score ? `<span class="ct">CT</span><b class="ct">${s.score.ct}</b><span class="dim">:</span><b class="t">${s.score.t}</b><span class="t">T</span>` : '<span class="dim">Оноо —</span>'}</div>
       </div>
-      ${d.connect ? `<div class="row wrap mt" style="gap:10px">
+      ${d.connect && d.serverMode && !d.serverMode.canJoin ? `<div class="row wrap mt" style="gap:10px"><button class="btn lg" disabled>🔒 ${esc(d.serverMode.why || 'Сервер хаалттай')}</button>
+        <span class="dim" style="font-size:12.5px">${d.serverMode.mode === 'closed' ? 'Админ серверийг нээхийг хүлээнэ үү.' : 'Энэ тоглолтод зөвхөн тэмцээний хоёр багийн гишүүд орно.'}</span></div>`
+      : d.connect ? `<div class="row wrap mt" style="gap:10px">
         <a class="btn primary lg" href="${esc(d.connect.steamUrl)}">${icon('game')} Серверт холбогдох</a>
         <button class="btn lg" data-action="srv-copy" data-text="${esc(d.connect.command)}">${icon('copy')} Connect команд хуулах</button>
         <code class="srv-code">connect ${esc(d.connect.address)}${d.connect.hasPassword ? '; password ••••••' : ''}</code>
@@ -287,8 +304,7 @@
     const seg = (key, on, extra) => `<div class="seg"><button class="${on ? 'on' : ''}" data-action="srv-access" data-key="${key}" data-v="1" ${extra || ''}>ON</button><button class="${!on ? 'on' : ''}" data-action="srv-access" data-key="${key}" data-v="0">OFF</button></div>`;
     return `<div class="adm-box mt">
       <h4>🛡 Серверийн хандалт</h4>
-      <div class="adm-row"><span>Зөвхөн бүртгэлтэй тоглогч <span class="dim">(${a.registered} хүн Steam-ээ холбосон${a.unlinked ? ` · ${a.unlinked} холбоогүй` : ''})</span></span>${seg('whitelist', a.whitelist)}</div>
-      <div class="dim" style="font-size:11.5px;margin:-2px 0 8px">Асаалттай үед BERX сайтад бүртгүүлж Steam-ээ холбоогүй хүн серверт орж чадахгүй (MatchZy whitelist); аль хэдийн байгаа бол серверээс гаргана.</div>
+      <div class="dim" style="font-size:12px;margin:0 0 8px">Хэн орохыг дээрх «Серверийн горим» шийднэ (бүртгэлгүй хүн хэзээ ч орохгүй). ${a.unlinked ? `${a.unlinked} гишүүн Steam холбоогүй.` : ''}</div>
       <div class="adm-row"><span>FACEIT cheat-ban шүүлтүүр ${a.faceit ? `<span class="dim">(${a.checked}/${a.registered} шалгасан${a.noFaceit ? ` · ${a.noFaceit} FACEIT-гүй` : ''})</span>` : ''}</span>${seg('faceit', a.faceit, a.faceitKey ? '' : 'disabled title="FACEIT_API_KEY тохируулаагүй"')}</div>
       <div class="dim" style="font-size:11.5px;margin:-2px 0 6px">FACEIT дээр идэвхтэй cheat ban-тай тоглогчийг оруулахгүй. FACEIT данс байхгүй эсвэл API хариу өгөхгүй бол блоклохгүй.</div>
       ${a.blocked && a.blocked.length ? `<div class="note warn">⛔ FACEIT cheat-ban: ${a.blocked.map(b => `<b>${esc(b.nick)}</b> <span class="dim">(${esc(b.reason)})</span>`).join(', ')}</div>` : ''}
@@ -360,6 +376,7 @@
       ${u.error ? `<div class="note warn mb">⚠️ ${esc(u.error)}${/does not exist|PGRST205|schema cache/.test(u.error) ? ' — Supabase дээр supabase/003_server.sql ажиллуулна уу.' : ''}</div>` : ''}
       ${!d ? '<div class="card empty-state"><div class="e">⏳</div>Серверийн төлөв ачаалж байна...</div>' : `
       ${statusCard(d)}
+      ${me && me.admin && d.online ? modeCard(d) : ''}
       ${workshopBanner(d)}
       <div class="mt">${modeTabs(d)}</div>
       ${curTab(d) === 'aim'
@@ -412,6 +429,10 @@
     'aim-stop'() {
       const map = document.getElementById('aim-back-map')?.value || 'mirage';
       window.BerxApp.confirm(`AIM-ийг дуусгаж, өмнөх серверийн тохиргоог сэргээн ${A.mapInfo(map).name} (Competitive) руу шилжих үү?`, () => { ui().tab = 'competitive'; cmd('aim_stop', { map }, 'Competitive руу буцах'); });
+    },
+    'srv-mode'(el) {
+      const v = el.dataset.v, msg = { closed: 'Серверийг ХААХ уу? Админаас бусад хүнийг серверээс гаргана.', casual: 'Энгийн тоглолт нээх үү? Бүх бүртгэлтэй гишүүн серверт орж чадна.', tournament: 'Тэмцээний горим уу? Зөвхөн BERX TOURNAMENT-ийн хоёр багийн гишүүд орно, бусдыг гаргана.' }[v];
+      window.BerxApp.confirm(msg, () => act('server.access', { mode: v }, 'Серверийн горим солигдлоо'));
     },
     'srv-access'(el) {
       const key = el.dataset.key, on = el.dataset.v === '1';

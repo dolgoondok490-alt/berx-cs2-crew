@@ -1,7 +1,7 @@
 name: BERX SKIN INVENTORY
 on:
   push:
-    branches: ['server-series', 'quick-fixes', 'brp-home', 'ranked-aim-guard-fix', 'ranked-roster-fix', 'server-whitelist', 'roster-backfill', 'berx-ranking-v1', 'skins-inventory', 'workshop-aim']
+    branches: ['server-mode', 'server-series', 'quick-fixes', 'brp-home', 'ranked-aim-guard-fix', 'ranked-roster-fix', 'server-whitelist', 'roster-backfill', 'berx-ranking-v1', 'skins-inventory', 'workshop-aim']
     paths: ['lib/**', 'agent/**', 'tests/skins/**', 'skins/**', 'assets/data/**', 'js/**', 'server/**', '.github/workflows/skins.yml']
   workflow_dispatch:
 permissions:
