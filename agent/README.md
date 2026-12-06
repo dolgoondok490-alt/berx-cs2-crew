@@ -193,6 +193,13 @@ CS2_DIR=C:\cs2-server
 * **Deagle only** зэвсэг: primary хоосон, CT/T хоёуланд `weapon_deagle`. DB: `supabase/010_deagle.sql` (aim_weapon CHECK-д `deagle`).
 * Өөрчлөгдсөн файл: `berx-agent.js`, `arena-modes.js`. Шинэчлэх: `windows\update-agent-1.5.5.ps1`.
 
+## v1.7.0 — Тоглолтын demo (GOTV) сайт руу
+
+* MatchZy map дуусахад demo zip-ийг `matchzy_demo_upload_url` (зөвхөн `127.0.0.1`, санамсаргүй token-той) руу илгээнэ → agent `demos-queue/`-д хадгалаад Supabase Storage (`berx-demos`, private) руу хуулна. Амжилтгүй бол 30с / 2мин / 10мин-д дахин оролдоно.
+* 50MB-аас том demo хүлээж авахгүй. Сайт 800MB / 40 файлаас хэтрэхэд хамгийн хуучныг устгана.
+* `server.cfg`-д `tv_enable 1` байх ёстой (админ самбар 0 үед анхааруулна).
+* AIM: 20 round сонголт нэмэгдэв. Шинэчлэх: `windows\update-agent-1.7.0.ps1` (өмнө нь Supabase-д `012_demos.sql`).
+
 ## v1.6.0 — BERX TOURNAMENT (BO1 / BO3 / BO5 цуврал)
 * Шинэ файл `series-runner.js`. Сайт дээр баг хуваагдаж, ахлагчид map veto хийсний дараа admin «Серверт ачаалах» → agent map бүрийг MatchZy match config-оор (`berx_series.json`, num_maps 1) ачаална.
 * Зөвхөн хоёр багийн (болон spectator) SteamID64 config-д → MatchZy бусдыг серверт оруулахгүй. Хоцорсон багийн гишүүн араас нь орж болно.
