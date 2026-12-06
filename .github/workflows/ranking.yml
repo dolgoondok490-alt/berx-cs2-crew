@@ -1,7 +1,7 @@
 name: BERX RANKED & BRP
 on:
   push:
-    branches: ['rewards', 'tournament-join-after-veto', 'server-mode', 'server-series', 'quick-fixes', 'brp-home', 'ranked-aim-guard-fix', 'ranked-roster-fix', 'server-whitelist', 'roster-backfill', 'berx-ranking-v1', 'ranking-db-hardening', 'main']
+    branches: ['demos', 'rewards', 'tournament-join-after-veto', 'server-mode', 'server-series', 'quick-fixes', 'brp-home', 'ranked-aim-guard-fix', 'ranked-roster-fix', 'server-whitelist', 'roster-backfill', 'berx-ranking-v1', 'ranking-db-hardening', 'main']
     paths: ['lib/**', 'agent/**', 'server/**', 'js/**', 'css/**', 'index.html', 'supabase/**', 'scripts/**', 'docs/historical-import/**', 'tests/**', '.github/workflows/ranking.yml']
   workflow_dispatch:
 permissions:

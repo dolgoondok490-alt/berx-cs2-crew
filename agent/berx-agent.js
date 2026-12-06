@@ -18,7 +18,7 @@ const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
 
-const VERSION = '1.6.0';
+const VERSION = '1.7.0';
 
 /* ---------- тохиргоо ---------- */
 (function loadEnv() {
@@ -64,6 +64,15 @@ const state = { online: false, map: null, mode: 'competitive', phase: 'unknown',
   // Phase 3: BERX Guard (CounterStrikeSharp плагин) — Ranked AIM-ийн sv_cheats/point_servercommand хамгаалалт. null = шалгаагүй
   guard: null };
 const eventSecret = crypto.randomBytes(16).toString('hex');
+// GOTV demo: MatchZy map дуусахад zip-ийг энэ agent руу (зөвхөн 127.0.0.1, token-той URL) илгээнэ → Supabase Storage (agent/demo-uploader.js)
+const demoToken = crypto.randomBytes(16).toString('hex');
+let demoUploader = null;
+try {
+  const { createDemoUploader } = require('./demo-uploader');
+  demoUploader = createDemoUploader({ dir: process.env.BERX_DEMO_QUEUE || path.join(__dirname, 'demos-queue'), api: (p, b) => api(p, b), log });
+  setTimeout(() => { try { demoUploader.resume(); } catch (e) { log('⚠ Demo дараалал:', e.message); } }, 15000).unref();
+} catch (e) { log('⚠ Demo хуулах идэвхгүй: agent хавтсанд demo-uploader.js байгаа эсэхийг шалгана уу —', e.message); }
+const demoUrlCmd = () => `matchzy_demo_upload_url "http://127.0.0.1:${CFG.eventsPort}/demo/${demoToken}"`;
 
 async function ensureRcon() {
   if (rcon.ready) return true;
@@ -73,6 +82,7 @@ async function ensureRcon() {
     await rcon.exec(`matchzy_remote_log_url "http://127.0.0.1:${CFG.eventsPort}/matchzy"`).catch(() => {});
     await rcon.exec('matchzy_remote_log_header_key "X-Berx-Agent"').catch(() => {});
     await rcon.exec(`matchzy_remote_log_header_value "${eventSecret}"`).catch(() => {});
+    if (demoUploader) await rcon.exec(demoUrlCmd()).catch(() => {});
     state.lastPluginCheck = 0; state.lastMapCheck = 0;
     return true;
   } catch (e) { if (state.online !== false) log('✖ RCON холбогдсонгүй:', e.message); rcon.close(); return false; }
@@ -126,7 +136,7 @@ async function readStatus() {
   state.players = parseStatusRows(s);
   return true;
 }
-const SETTINGS = ['sv_cheats', 'mp_roundtime', 'mp_maxrounds', 'mp_startmoney', 'mp_freezetime', 'mp_friendlyfire', 'mp_overtime_enable', 'sv_infinite_ammo', 'game_mode', 'game_type'];
+const SETTINGS = ['sv_cheats', 'mp_roundtime', 'mp_maxrounds', 'mp_startmoney', 'mp_freezetime', 'mp_friendlyfire', 'mp_overtime_enable', 'sv_infinite_ammo', 'game_mode', 'game_type', 'tv_enable'];
 async function readSettings() {
   const out = {};
   for (const c of SETTINGS) { const r = await rcon.exec(c).catch(() => ''); const m = r.match(new RegExp(c + '\\s*=\\s*([\\-\\d.]+|true|false)', 'i')); if (m) out[c] = m[1]; }
@@ -147,6 +157,7 @@ function enforceFF(current) {
 async function checkPlugins() {
   const r = await rcon.exec('css_plugins list').catch(() => '');
   state.matchzy = /matchzy/i.test(r);
+  if (state.matchzy && demoUploader) await rcon.exec(demoUrlCmd()).catch(() => {});   // plugin/config дахин ачаалагдсан ч demo хаяг хэвээр
   await checkBerxGuard();
   // Ranked AIM явагдаагүй үед хамгаалалт асаалттай үлдсэн бол (гар аргаар асаасан, agent гэнэт зогссон г.м.) унтраана
   if (state.guard && state.guard.ok && state.guard.enforcing && !(arena.aim && arena.aim.ranked)) {
@@ -181,6 +192,14 @@ http.createServer((req, res) => {
   if (req.method === 'POST' && typeof onCs2Log === 'function' && arenaLogToken() && req.url === '/cs2log/' + arenaLogToken()) {
     let body = ''; req.on('data', c => { body += c; if (body.length > 1e6) req.destroy(); });
     req.on('end', () => { res.writeHead(200); res.end('ok'); try { onCs2Log(body); } catch (e) { dbg('cs2log', e.message); } });
+    return;
+  }
+  if (req.method === 'POST' && demoUploader && req.url === '/demo/' + demoToken) {
+    demoUploader.receive(req).then(({ file, meta }) => {
+      res.writeHead(200); res.end('ok');
+      log(`🎬 Demo ирлээ: ${meta.fileName} (${(meta.size / 1048576).toFixed(1)}MB) — сайт руу хуулж байна`);
+      demoUploader.upload(file);
+    }).catch(e => { log('⚠ Demo:', e.message); if (!res.headersSent) { res.writeHead(400); res.end(); } });
     return;
   }
   if (req.method !== 'POST' || req.url !== '/matchzy' || req.headers['x-berx-agent'] !== eventSecret) { res.writeHead(404); return res.end(); }
@@ -774,7 +793,7 @@ async function heartbeat() {
 const access = createAccess({
   cs2Dir: CFG.cs2Dir, log, send: (cmd) => rcon.exec(cmd),
   kick: async (p, why) => {
-    await rcon.exec(`say [BERX] ${String(p.name || '').replace(/[";]/g, '').slice(0, 32)} — ${why}. Сайтад бүртгүүлж Steam-ээ холбоно уу.`);
+    await rcon.exec(`say [BERX] ${String(p.name || '').replace(/[";]/g, '').slice(0, 32)} — ${why}.${/бүртгэлгүй/.test(why) ? ' Сайтад бүртгүүлж Steam-ээ холбоно уу.' : ''}`);
     for (const c of await HANDLERS.kick({ steamId: p.steamId })) await rcon.exec(c);
   }
 });

@@ -161,6 +161,9 @@ ok(rm.c && rm.c.status === 'done', 'Casual AIM Guard-гүйгээр хэвийн
 
 /* ---------- 6b. Kick — жинхэнэ CS2 status (status_json-д userid/баг байхгүй) ---------- */
 console.log('\n== kick (real CS2 status format)');
+// Анхдагч горим = closed (зөвхөн admin) → access өөрөө kick хийхээс сэргийлж эдгээр тоглогчдыг бүртгээд casual горимд шилжүүлнэ
+for (const n of [41, 42, 43, 44]) await reg('K' + n, `k${n}@berx.mn`, S(n));
+await act(A, 'server.access', { mode: 'casual' });
 await fetch(CTL + '/real-status?on=1');
 await players([{ userid: 4, name: 'Tootooroo', steamid64: S(41), team: 3 }, { userid: 5, name: 'Kuush', steamid64: S(42), team: 2 }, { userid: 6, name: 'Twin', steamid64: S(43), team: 2 }, { userid: 7, name: 'Twin', steamid64: S(44), team: 3 }, { userid: 8, name: 'BOT Abe', steamid64: '0', team: 2, bot: true }]);
 await until(async () => { const x = await srv(A); return x.players && x.players.some(p => p.steamId === S(42)); }, 15000);

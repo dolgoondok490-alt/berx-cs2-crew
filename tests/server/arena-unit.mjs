@@ -27,13 +27,13 @@ for (const [bad, why] of [
 ok(A.validateCatalog({ maps: [{ id: 'aim_x', category: 'aim', workshopId: '123456', mapName: 'aim_x', image: 'https://evil.example/x.png' }] })[0].image === null, 'catalog: Steam-ээс өөр зургийн URL хаягдана');
 
 // ---------- AIM тохиргоо ----------
-for (const r of [10, 13, 16, 30, 60]) {
+for (const r of [10, 13, 16, 20, 30, 60]) {
   const c = A.aimConfig({ size: 1, weapon: 'ak47', rounds: r });
   ok(c.includes('mp_winlimit 0') && c.includes('mp_maxrounds ' + (2 * r - 1)) && c.includes('mp_match_can_clinch 1'), `First to ${r} → maxrounds ${2 * r - 1} + clinch (CS2 mp_winlimit-ээр дуусгадаггүй)`);
   const f = A.aimConfig({ size: 1, weapon: 'ak47', rounds: r }, { draws: 3 });
   ok(f.includes('mp_maxrounds ' + (2 * r + 2)) && A.aimExpect({ size: 1, weapon: 'ak47', rounds: r }, { draws: 3 }).required.mp_maxrounds === String(2 * r + 2), `First to ${r} + 3 draw → maxrounds ${2 * r + 2} (эрт дуусахгүй)`);
 }
-ok(JSON.stringify(A.ROUNDS) === '[10,13,16,30,60]', 'round сонголт: 10, 13, 16, 30, 60');
+ok(JSON.stringify(A.ROUNDS) === '[10,13,16,20,30,60]', 'round сонголт: 10, 13, 16, 20, 30, 60');
 ok(!A.aimConfig({ size: 1, weapon: 'ak47', rounds: 10 }, { restart: false }).includes('mp_restartgame 1') && A.aimConfig({ size: 1, weapon: 'ak47', rounds: 10 }).includes('mp_restartgame 1'), 'тоглолтын дундах засвар mp_restartgame-гүй (оноо тэглэхгүй)');
 const exp = A.aimExpect({ size: 1, weapon: 'awp', rounds: 60 });
 ok(exp.required.sv_cheats === '0' && exp.required.mp_timelimit === '0' && exp.required.mp_ct_default_secondary === 'weapon_usp_silencer' && exp.required.mp_t_default_secondary === 'weapon_glock', 'readback required: sv_cheats 0, timelimit 0, USP/Glock (map-ын sv_cheats 1 / 60 мин / Deagle-ийн эсрэг)');
@@ -51,7 +51,7 @@ ok(A.aimConfig({ size: 1, weapon: 'm4a4', rounds: 10 }).includes('mp_t_default_p
 ok(A.aimConfig({ size: 1, weapon: 'awp', rounds: 10 }).includes('mp_ct_default_primary weapon_awp'), 'AWP = weapon_awp');
 ok(!cfg.some(c => /matchzy|css_|exec |rcon|quit|host_/.test(c)), 'AIM cfg: MatchZy/exec/rcon/quit команд агуулахгүй');
 ok(cfg.every(c => /^[\w .:"\-]+$/.test(c)), 'AIM cfg: agent-ийн аюулгүй тэмдэгтийн шалгалтыг давна');
-for (const bad of [{ size: 3, weapon: 'ak47', rounds: 10 }, { size: 1, weapon: 'negev', rounds: 10 }, { size: 1, weapon: 'ak47', rounds: 20 }, { size: 1, weapon: 'ak47', rounds: 61 }, { size: '1; quit', weapon: 'ak47', rounds: 10 }, { size: 1, weapon: 'weapon_ak47', rounds: 10 }])
+for (const bad of [{ size: 3, weapon: 'ak47', rounds: 10 }, { size: 1, weapon: 'negev', rounds: 10 }, { size: 1, weapon: 'ak47', rounds: 25 }, { size: 1, weapon: 'ak47', rounds: 61 }, { size: '1; quit', weapon: 'ak47', rounds: 10 }, { size: 1, weapon: 'weapon_ak47', rounds: 10 }])
   ok(!!throws(() => A.aimSettings(bad, aim)), 'aimSettings татгалзана ' + JSON.stringify(bad));
 ok(JSON.stringify(A.aimSettings({ size: '2', weapon: 'awp', rounds: '16' }, aim)) === '{"size":2,"weapon":"awp","rounds":16}', 'aimSettings: string тоог хөрвүүлнэ');
 

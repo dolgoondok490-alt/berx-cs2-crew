@@ -172,7 +172,7 @@
         ${agentOld ? '<div class="note warn mb">⚠️ Серверийн BERX Agent хуучин байна — Workshop/AIM-д agent v1.3.0 хэрэгтэй (README).</div>' : ''}
         <div class="adm-row"><span>Багийн хэмжээ</span>${seg('size', (d.catalog && d.catalog.sizes) || [1, 2], v => v + 'v' + v)}</div>
         <div class="adm-row"><span>Зэвсэг</span>${seg('weapon', Object.keys((d.catalog && d.catalog.weapons) || WEAPON_LABELS), v => WEAPON_LABELS[v] || v)}</div>
-        <div class="adm-row"><span>Round</span>${seg('rounds', (d.catalog && d.catalog.rounds) || [10, 13, 16, 30, 60], v => 'First to ' + v)}</div>
+        <div class="adm-row"><span>Round</span>${seg('rounds', (d.catalog && d.catalog.rounds) || [10, 13, 16, 20, 30, 60], v => 'First to ' + v)}</div>
         <div class="adm-row"><span>Тоглолтын төрөл</span>${typeSeg(f.ranked ? 'ranked' : 'casual', 'aim-type', rankWhy)}</div>
         ${rankWhy ? `<div class="dim rk-why" style="font-size:11.5px;margin:-2px 0 8px">🏅 ${esc(rankWhy)}</div>` : '<div class="dim rk-why" style="font-size:11.5px;margin:-2px 0 8px">🏅 Чансаатай: хожил +30 / хожигдол −30 BRP. Төрөл тоглолт эхлэхэд түгжигдэнэ.</div>'}
         <div class="dim" style="font-size:11.5px;margin:4px 0 10px">Bot байхгүй · team balance/limit OFF · freezetime 0 · round хооронд 1с · buy menu байхгүй · round бүр сонгосон зэвсэг, бүтэн сум, 100 HP, kevlar+helmet. Аль нэг баг N round хожиход дуусна (тал солихгүй, overtime байхгүй). MatchZy AIM-ийн үед унтаж, Competitive руу буцахад өмнөх тохиргоо сэргээгдэнэ.</div>
@@ -321,6 +321,7 @@
     return `<div class="card adm-panel">
       ${CardHead('gear', 'Admin Server Control', '<span class="chip accent">ADMIN</span>')}
       ${!d.online ? '<div class="note warn mb">Сервер offline — командууд идэвхгүй.</div>' : ''}
+      ${d.online && st.tv_enable === '0' ? '<div class="note warn mb">🎬 GOTV унтраалттай — тоглолтын demo бичигдэхгүй. Серверийн <code>server.cfg</code>-д <code>tv_enable 1</code> мөр нэмээд CS2 серверээ дахин асаана (Launcher → RESTART).</div>' : ''}
       <div class="adm-grid">
         <div class="adm-box">
           <h4>Горим</h4>

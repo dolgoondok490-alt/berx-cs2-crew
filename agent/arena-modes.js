@@ -19,7 +19,7 @@ const PISTOLS = ['deagle'];   // Pistol-only: primary хоосон, secondary = 
 const WEAPON_LABELS = { ak47: 'AK-47', m4a4: 'M4A4', m4a1s: 'M4A1-S', awp: 'AWP', deagle: 'Deagle only' };
 const WEAPON_DEF = { ak47: 7, m4a4: 16, m4a1s: 60, awp: 9, deagle: 1 };   // WeaponPaints weapon_defindex (skin шалгалтад)
 const SIZES = [1, 2];
-const ROUNDS = [10, 13, 16, 30, 60];  // "First to N": аль нэг баг N round хожиход дуусна (mp_maxrounds 2N-1 + clinch; draw гарвал agent өөрөө дуусгана)
+const ROUNDS = [10, 13, 16, 20, 30, 60];  // "First to N": аль нэг баг N round хожиход дуусна (mp_maxrounds 2N-1 + clinch; draw гарвал agent өөрөө дуусгана)
 const PHASES = ['idle', 'requested', 'downloading', 'loading', 'configuring', 'ready', 'error'];
 const ID_RE = /^[a-z0-9_]{2,32}$/, WSID_RE = /^\d{6,12}$/, MAPNAME_RE = /^[a-z0-9_]{2,40}$/;
 

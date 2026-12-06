@@ -132,7 +132,7 @@
         ${navItems().map(n => `<a href="#${n.id}" class="${route === n.id ? 'active' : ''}">${icon(n.ic)}<span>${n.label}</span></a>`).join('')}
         <div class="nav-sep"></div>
         <a href="#admin" class="${route === 'admin' ? 'active' : ''}">${icon('gear')}<span>Тохиргоо</span></a>
-        <a href="#highlight" class="${route === 'highlight' ? 'active' : ''}">${icon('film')}<span>Highlight</span><span class="chip" style="margin-left:auto;font-size:9.5px;padding:2px 6px">SOON</span></a>
+        <a href="#highlight" class="${route === 'highlight' ? 'active' : ''}">${icon('film')}<span>Highlight · Demo</span></a>
       </nav>
       <div class="side-motto">BAD AIM.<br>LOW ELO.<span></span></div>`;
   }
