@@ -62,25 +62,29 @@ await players([P(2, 1, 'DOK'), P(3, 2, 'Kaze'), P(4, 9, 'Stranger')]);
 fs.writeFileSync(path.join(tmp, 'agent.env'), `BERX_URL=http://127.0.0.1:${sitePort}\nSERVER_AGENT_SECRET=${SECRET}\nRCON_HOST=127.0.0.1\nRCON_PORT=${rconPort}\nRCON_PASSWORD=${RCON_PW}\nEVENTS_PORT=${evPort}\nPOLL_MS=1000\nCS2_DIR=${CS2}\n`);
 run([path.join(ROOT, 'agent/berx-agent.js')], { BERX_AGENT_ENV: path.join(tmp, 'agent.env'), BERX_ARENA_STATE: path.join(tmp, 'arena.json'), BERX_MATCHES_STATE: path.join(tmp, 'matches.json'), ARENA_VERIFY_MS: '5000' }, agentLog);
 
-console.log('\n== анхдагч: хандалт унтраалттай');
+console.log('\n== анхдагч: 🔒 Хаалттай (зөвхөн admin)');
 let st = await until(async () => { const x = await srv(A); return x.online && x.access ? x : null; }, 25000);
-ok(st && st.access && st.access.whitelist === false && st.access.faceit === false && st.access.registered === 4 && st.access.unlinked === 1 && st.access.faceitKey === true, 'admin: whitelist/FACEIT OFF, 4 Steam холбосон, 1 холбоогүй');
-ok((await srv(K)).access === undefined, 'энгийн гишүүнд хандалтын тохиргоо харагдахгүй');
-await until(() => /🛡 Серверийн хандалт: whitelist унтраалттай/.test(alog()), 15000);
-ok(!/matchzy_whitelist_enabled_default true/.test(rconCmds()) && (await ctl()).players.length === 3 && wl() === 'Steamid1\nSteamid2\n', 'унтраалттай: хэнийг ч kick хийхгүй, whitelist.cfg хөндөхгүй');
+ok(st && st.access && st.access.mode === 'closed' && st.access.faceit === false && st.access.registered === 4 && st.access.unlinked === 1 && st.access.allowed === 1, 'admin: горим Хаалттай (анхдагч), 4 Steam холбосон, орж болох 1 (admin)');
+ok((await srv(K)).access === undefined && (await srv(K)).serverMode.mode === 'closed' && (await srv(K)).serverMode.canJoin === false && (await srv(A)).serverMode.canJoin === true, 'гишүүнд: «Сервер хаалттай» (холбогдох товч идэвхгүй), admin орж чадна');
+const closed = await until(() => /matchzy_whitelist_enabled_default true/.test(rconCmds()) && wl().includes(S(1)) ? true : null, 20000);
+ok(closed && wl().split('\n').filter(l => /^7656/.test(l)).join(',') === S(1), 'whitelist.cfg = зөвхөн admin (DOK)');
+ok(fs.readFileSync(path.join(MZ, 'whitelist.cfg.berx-original'), 'utf8') === 'Steamid1\nSteamid2\n', 'анхны whitelist.cfg backup');
+let c0 = await until(async () => { const c = await ctl(); return c.kicked.includes('3') && c.kicked.includes('4') ? c : null; }, 20000);
+ok(c0 && c0.players.length === 1 && c0.players[0].name === 'DOK', 'хаалттай: гишүүн Kaze, танихгүй Stranger хоёуланг гаргасан, admin үлдсэн');
+ok(!/✖/.test(alog()), 'agent log-д "✖" (launcher Error) гараагүй');
 
 console.log('\n== эрх');
-ok((await act(K, 'server.access', { whitelist: true })).s === 403, 'admin биш → 403');
+ok((await act(K, 'server.access', { mode: 'casual' })).s === 403, 'admin биш горим сольж чадахгүй → 403');
+ok((await act(A, 'server.access', { mode: 'party' })).s >= 400, 'буруу горим татгалзана');
 
-console.log('\n== whitelist ON');
-ok((await act(A, 'server.access', { whitelist: true })).s === 200, 'admin whitelist асаалаа');
-const on = await until(() => /matchzy_whitelist_enabled_default true/.test(rconCmds()) && wl().includes(S(1)) ? true : null, 20000);
-ok(on && wl().split('\n').filter(l => /^7656/.test(l)).sort().join(',') === [S(1), S(2), S(3), S(4)].sort().join(','), 'whitelist.cfg = Steam холбосон 4 гишүүн (холбоогүй / танихгүй хүн байхгүй)');
-ok(fs.readFileSync(path.join(MZ, 'whitelist.cfg.berx-original'), 'utf8') === 'Steamid1\nSteamid2\n', 'анхны whitelist.cfg backup');
-const kicked = await until(async () => { const c = await ctl(); return c.kicked.includes('4') ? c : null; }, 15000);
-ok(kicked && !kicked.players.some(p => p.name === 'Stranger') && kicked.players.length === 2, 'серверт байсан бүртгэлгүй "Stranger"-г гаргасан, гишүүдэд хүрээгүй');
+console.log('\n== 🎮 Энгийн тоглолт');
+ok((await act(A, 'server.access', { mode: 'casual' })).s === 200, 'admin: Энгийн тоглолт нээлээ');
+ok(await until(() => wl().split('\n').filter(l => /^7656/.test(l)).sort().join(',') === [S(1), S(2), S(3), S(4)].sort().join(',') ? true : null, 20000), 'whitelist.cfg = Steam холбосон 4 гишүүн (холбоогүй / танихгүй хүн байхгүй)');
+ok((await srv(K)).serverMode.canJoin === true, 'гишүүн одоо серверт холбогдож чадна');
+await players([...(await ctl()).players, P(5, 2, 'Kaze'), P(6, 8, 'Stranger')]);   // өөр танихгүй хүн (агентын 30с kick cooldown-оос хамааралгүй)
+const kicked = await until(async () => { const c = await ctl(); return c.kicked.includes('6') ? c : null; }, 15000);
+ok(kicked && !kicked.players.some(p => p.name === 'Stranger') && kicked.players.some(p => p.name === 'Kaze'), 'энгийн: бүртгэлгүй "Stranger"-г гаргасан, гишүүн Kaze тоглоно');
 ok(await until(() => /say \[BERX\] Stranger — BERX сайтад бүртгэлгүй/.test(rconCmds()) && /⛔ Stranger серверээс гаргалаа/.test(alog()) ? true : null, 5000), 'чатад шалтгаан + agent log');
-ok(!/✖/.test(alog()), 'agent log-д "✖" (launcher Error) гараагүй');
 
 console.log('\n== шинэ гишүүн бүртгүүлэв → жагсаалтад автоматаар');
 await reg('Newbie', 'nb@berx.mn', S(5));
@@ -91,16 +95,17 @@ ok((await act(A, 'server.access', { faceit: true })).s === 200, 'FACEIT шүүл
 st = await until(async () => { const x = await srv(A); return x.access && x.access.checked >= 4 && x.access.checked + 1 >= x.access.registered && x.access.blocked.length === 1 ? x : null; }, 45000, 1000);
 ok(st && st.access.blocked[0].nick === 'Kaze' && /Anti-cheat/.test(st.access.blocked[0].reason), 'admin: Kaze — FACEIT идэвхтэй cheat ban (харагдана)');
 ok(st && !st.access.blocked.some(b => b.nick === 'Tuya' || b.nick === 'Errr'), 'toxicity ban (Tuya) / FACEIT API алдаа (Errr) → блоклохгүй');
-ok(await until(async () => (await ctl()).kicked.includes('3') ? true : null, 20000), 'FACEIT cheat-ban-тай Kaze серверээс гарсан');
+ok(await until(async () => (await ctl()).kicked.includes('5') ? true : null, 20000), 'FACEIT cheat-ban-тай Kaze серверээс гарсан');
 ok(await until(() => !wl().includes(S(2)) && wl().includes(S(3)) && wl().includes(S(4)) ? true : null, 15000), 'Kaze whitelist.cfg-ээс хасагдсан, бусад хэвээр');
 
-console.log('\n== whitelist OFF (FACEIT ON хэвээр)');
-ok((await act(A, 'server.access', { whitelist: false })).s === 200, 'whitelist унтраалаа');
-ok(await until(() => /matchzy_whitelist_enabled_default false/.test(rconCmds().split('matchzy_whitelist_enabled_default true').pop()) ? true : null, 20000), 'MatchZy whitelist унтарсан');
-await players([...(await ctl()).players, P(7, 9, 'Stranger'), P(8, 2, 'Kaze')]);
-await sleep(4000);
-let c = await ctl();
-ok(await until(async () => { c = await ctl(); return c.kicked.includes('8') ? c : null; }, 15000) && c.players.some(p => p.name === 'Stranger'), 'whitelist OFF: танихгүй хүн тоглоно, FACEIT cheat-ban-тай Kaze-г гаргана');
+console.log('\n== 🏆 Тэмцээн (зөвхөн багийн гишүүд)');
+await act(A, 'server.access', { faceit: false });
+ok((await act(T, 'server.join', { team: 'CT' })).s === 200 && (await act(E, 'server.join', { team: 'T' })).s === 200, 'Tuya → Баг 1, Errr → Баг 2');
+ok((await act(A, 'server.access', { mode: 'tournament' })).s === 200, 'admin: Тэмцээний горим');
+ok(await until(() => wl().split('\n').filter(l => /^7656/.test(l)).sort().join(',') === [S(1), S(3), S(4)].sort().join(',') ? true : null, 25000), 'whitelist.cfg = admin + хоёр багийн гишүүд (Tuya, Errr); бусад гишүүн алга');
+ok((await srv(T)).serverMode.canJoin === true && (await srv(K)).serverMode.canJoin === false && /тэмцээний/.test((await srv(K)).serverMode.why), 'багийн гишүүн орж чадна, багт ороогүй гишүүнд «Зөвхөн тэмцээний багийн гишүүд»');
+await players([P(2, 1, 'DOK'), P(7, 3, 'Tuya'), P(8, 5, 'Newbie')]);
+ok(await until(async () => { const c = await ctl(); return c.kicked.includes('8') && c.players.some(p => p.name === 'Tuya') ? c : null; }, 20000), 'тэмцээн: багт ороогүй гишүүн (Newbie)-г гаргасан, багийн гишүүн үлдсэн');
 
 for (const p of procs) p.kill();
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

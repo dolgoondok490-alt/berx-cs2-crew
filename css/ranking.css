@@ -223,3 +223,14 @@
 .mh-smaps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .mh-smap { display: inline-flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, .04); font-size: 13px; text-align: left; }
 button.mh-smap:hover { background: rgba(255, 106, 0, .12); }
+/* Серверийн горим */
+.srv-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.srv-mode { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 14px; border-radius: 12px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, .03); color: var(--text); min-height: 44px; }
+.srv-mode span { font-size: 12px; color: var(--muted); line-height: 1.45; }
+.srv-mode b { font-size: 15px; }
+.srv-mode:hover { border-color: rgba(255, 106, 0, .5); }
+.srv-mode.on.closed { border-color: var(--loss); background: rgba(239, 75, 75, .1); }
+.srv-mode.on.casual { border-color: var(--win); background: rgba(57, 210, 122, .1); }
+.srv-mode.on.tournament { border-color: var(--accent); background: var(--accent-soft); }
+.srv-status .row .chip { margin-left: 6px; }
+@media (max-width: 720px) { .srv-modes { grid-template-columns: 1fr; } }

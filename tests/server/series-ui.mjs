@@ -30,7 +30,7 @@ const NOSTEAM = await reg('Guest', 'g@berx.mn', null);
 const act = (u, type, payload = {}) => fetch(B + '/action', { method: 'POST', headers: { cookie: u.c, 'content-type': 'application/json' }, body: JSON.stringify({ type, payload }) }).then(async r => ({ s: r.status, j: await r.json() }));
 const state = async (u) => (await fetch(B + '/server/state', { headers: { cookie: u.c } })).json();
 // online сервер (heartbeat) — «Серверт ачаалах» товч идэвхтэй байна
-await fetch(B + '/server/agent/heartbeat', { method: 'POST', headers: { authorization: 'Bearer ' + SECRET, 'content-type': 'application/json' }, body: JSON.stringify({ online: true, map: 'de_mirage', phase: 'warmup', players: [], matchzy: true, agentVersion: '1.5.5' }) });
+await fetch(B + '/server/agent/heartbeat', { method: 'POST', headers: { authorization: 'Bearer ' + SECRET, 'content-type': 'application/json' }, body: JSON.stringify({ online: true, map: 'de_mirage', phase: 'warmup', players: [], matchzy: true, agentVersion: '1.6.0', address: '203.0.113.5:27015' }) });
 
 console.log('== баг бүрдүүлэх');
 for (const n of ['BaDU', 'BaykaMy', 'Hercules']) ok((await act(P[n], 'server.join', { team: 'CT' })).s === 200, `${n} → Баг 1`);
@@ -61,6 +61,19 @@ const D = await page(ADM, { width: 1440, height: 900 }, 'admin');
 await D.goto(ORIGIN + '/#server'); await D.waitForSelector('.tr-card', { timeout: 15000 });
 ok(await D.$$eval('.srv-tabs-big button', e => e.map(x => x.textContent.trim()).join('|')).then(t => /BERX TOURNAMENT/.test(t) && /AIM MAP/.test(t)), 'том табууд: BERX TOURNAMENT · AIM MAP');
 ok(!(await D.$('.srv-maps')) && !(await D.$('[data-action="srv-shuffle"]')), 'map санал хураалт, санамсаргүй хуваах товч алга');
+console.log('\n== серверийн горим');
+ok(!!(await D.$('.srv-mode-card .srv-mode.on.closed')) && await D.$eval('.srv-status', e => /Хаалттай/.test(e.textContent)), 'анхдагч горим: 🔒 Хаалттай (admin карт + төлөвийн чип)');
+const G = await page(P.Nocturne, { width: 1440, height: 900 }, 'member');
+await G.goto(ORIGIN + '/#server'); await G.waitForSelector('.srv-status');
+ok(!(await G.$('.srv-mode-card')) && await G.$eval('.srv-status', e => /Сервер хаалттай/.test(e.textContent)) && !(await G.$('.srv-status a[href^="steam://"]')), 'гишүүнд: «🔒 Сервер хаалттай», холбогдох товч алга, горимын карт харагдахгүй');
+if (SHOTS) await G.screenshot({ path: SHOTS + '/s0-member-closed.png' });
+await D.click('[data-action="srv-mode"][data-v="casual"]'); await D.waitForSelector('.modal'); await D.click('.modal .btn.primary');
+await D.waitForSelector('.srv-mode.on.casual', { timeout: 8000 });
+ok((await state(P.Nocturne)).serverMode.canJoin === true, 'admin «Энгийн тоглолт» нээсэн → гишүүн холбогдож чадна');
+await G.reload(); await G.waitForSelector('.srv-status a[href^="steam://"]', { timeout: 8000 });
+ok(true, 'гишүүнд «Серверт холбогдох» идэвхтэй');
+if (SHOTS) await D.screenshot({ path: SHOTS + '/s0b-admin-mode.png' });
+ok((await act(P.Nocturne, 'server.access', { mode: 'closed' })).s === 403, 'гишүүн горим сольж чадахгүй');
 const names = await D.$$eval('.tr-team-name', e => e.map(x => x.textContent));
 ok(names[0] === 'Team BaDU' && names[1] === 'Team DUKK', 'UI: Team BaDU vs Team DUKK');
 ok((await D.$$('.tr-team .team-slot.captain')).length === 2 && await D.$eval('.tr-team.team1 .team-slot.captain', e => /BaDU/.test(e.textContent) && /Ахлагч/.test(e.textContent)), 'UI: 1-р слот 👑 Ахлагч');
