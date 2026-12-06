@@ -43,7 +43,7 @@ function createAccess({ cs2Dir, send, kick, log = () => {}, now = Date.now, fsIm
     if (acc.version !== st.version) {
       if (want) writeList(ids);
       const first = st.version === null;
-      st.version = acc.version; st.ids = new Set(ids); st.blocked = new Set(blocked);
+      st.version = acc.version; st.ids = new Set(ids); st.blocked = new Set(blocked); st.mode = ['closed', 'casual', 'tournament'].includes(acc.mode) ? acc.mode : null;
       if (first || want !== st.want || ids.length !== st.idsLen || blocked.length !== st.blockedLen)
         log(`🛡 Серверийн хандалт: whitelist ${want ? `АСААЛТТАЙ (${ids.length} бүртгэлтэй тоглогч)` : 'унтраалттай'}${acc.faceit ? ` · FACEIT cheat-ban шүүлтүүр (${blocked.length} блоклосон)` : ''}`);
       st.want = want; st.idsLen = ids.length; st.blockedLen = blocked.length;
@@ -56,7 +56,9 @@ function createAccess({ cs2Dir, send, kick, log = () => {}, now = Date.now, fsIm
     }
     for (const p of players || []) {
       if (!p || p.bot || !STEAM.test(String(p.steamId || ''))) continue;
-      const why = st.blocked.has(p.steamId) ? 'FACEIT дээр cheat-ээр ban-тай' : want && !st.ids.has(p.steamId) ? 'BERX сайтад бүртгэлгүй (Steam холбоогүй)' : null;
+      // Шалтгаан нь сайтын «серверийн горим»-оос хамаарна (сайт 1.7+: acc.mode)
+      const notListed = st.mode === 'closed' ? 'сервер одоогоор хаалттай (админ нээгээгүй)' : st.mode === 'tournament' ? 'энэ тоглолтод зөвхөн тэмцээний багийн гишүүд орно' : 'BERX сайтад бүртгэлгүй (Steam холбоогүй)';
+      const why = st.blocked.has(p.steamId) ? 'FACEIT дээр cheat-ээр ban-тай' : want && !st.ids.has(p.steamId) ? notListed : null;
       if (!why) continue;
       if (st.kicked[p.steamId] && t - st.kicked[p.steamId] < kickEveryMs) continue;
       st.kicked[p.steamId] = t;

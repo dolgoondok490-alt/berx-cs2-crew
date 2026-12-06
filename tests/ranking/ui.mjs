@@ -274,9 +274,9 @@ ok(true, 'профайл картын эхний KPI: BRP ' + me.player.brp);
 await D.click('[data-action="stats-lb"][data-v="premier"]'); ok(!!(await D.$('[data-action="stats-lb"][data-v="premier"].on')), 'Premier-ийг сонгож харна');
 if (SHOTS) { await D.click('[data-action="stats-lb"][data-v="brp"]'); await D.waitForTimeout(200); await D.screenshot({ path: SHOTS + '/r14-desktop-stats-brp.png' }); }
 const navLast = await D.$$eval('.sidebar .nav a', e => e.map(a => a.getAttribute('href')).pop());
-ok(navLast === '#highlight', 'Highlight цэсний хамгийн доор');
-await D.click('.sidebar a[href="#highlight"]'); await D.waitForSelector('.hl-soon');
-ok(await D.$eval('.page', e => /ТУН УДАХГҮЙ/.test(e.textContent)), 'Highlight → «Тун удахгүй»');
+ok(navLast === '#highlight', 'Highlight · Demo цэсний хамгийн доор');
+await D.click('.sidebar a[href="#highlight"]'); await D.waitForSelector('.hl-how');
+ok(await D.$eval('.page', e => /Тоглолтын demo/.test(e.textContent) && /playdemo/.test(e.textContent) && /Автомат клип/.test(e.textContent)), 'Highlight → demo жагсаалт + яаж үзэх заавар + автомат клип (тун удахгүй)');
 if (SHOTS) await D.screenshot({ path: SHOTS + '/r15-desktop-highlight.png' });
 for (const route of ['dashboard', 'stats', 'leaderboard', 'server', 'matches', 'admin', 'highlight']) { await D.goto(ORIGIN + '/#' + route); await D.waitForTimeout(600); ok((await D.$eval('.page', e => e.dataset.page)) === route, 'хуудас render: ' + route); }
 for (const old of ['ranking', 'invite', 'awards']) { await D.goto(ORIGIN + '/#' + old); await D.waitForTimeout(500); ok((await D.$eval('.page', e => e.dataset.page)) === 'dashboard', `хуучин #${old} холбоос → Нүүр`); }

@@ -133,6 +133,7 @@ function run(body) {
   if (w[0] === 'matchzy_remote_log_url' && w[1]) { (S.mz ||= {}).url = c.match(/"([^"]+)"/)[1]; return ''; }
   if (w[0] === 'matchzy_remote_log_header_key' && w[1]) { (S.mz ||= {}).key = c.match(/"([^"]+)"/)[1]; return ''; }
   if (w[0] === 'matchzy_remote_log_header_value' && w[1]) { (S.mz ||= {}).value = c.match(/"([^"]+)"/)[1]; return ''; }
+  if (w[0] === 'matchzy_demo_upload_url' && w[1]) { S.demoUrl = c.match(/"([^"]+)"/)[1]; return ''; }
   if (w[0] === 'matchzy_autostart_mode') { if (w[1] !== undefined) S.autostart = +w[1]; return ''; }
   if (c === 'css_restart') { S.restarts++; return ''; }
   // MatchZy: match config (csgo хавтсаас) → map ачаална (бодит MatchZy шиг maplist[0] руу шилжинэ)
@@ -223,6 +224,12 @@ http.createServer(async (req, res) => {
     if (u.searchParams.get('fragment') !== null) S.fragment = u.searchParams.get('fragment') === '1';
   }
   if (u.pathname === '/round') playRound(u.searchParams.get('w'));
+  // MatchZy: map дуусахад demo (zip)-г matchzy_demo_upload_url руу POST (толгой: MatchZy-FileName/MapNumber/MatchId)
+  if (u.pathname === '/demo-upload') {
+    const size = +u.searchParams.get('size') || 1024, body = Buffer.alloc(size, 7);
+    const r = S.demoUrl ? await fetch(S.demoUrl, { method: 'POST', body, headers: { 'MatchZy-FileName': u.searchParams.get('name') || 'demo.zip', 'MatchZy-MapNumber': u.searchParams.get('map') || '0', 'MatchZy-MatchId': u.searchParams.get('match') || '1' } }).then(x => x.status).catch(() => 0) : 0;
+    res.writeHead(200); return res.end(JSON.stringify({ status: r }));
+  }
   if (u.pathname === '/set') { const k = u.searchParams.get('k'); if (Object.prototype.hasOwnProperty.call(cv, k)) setCv(k, u.searchParams.get('v')); }   // cfg/map дарж бичихийг дууриана
   // Бодит серверт round хооронд restart delay (≥1с) байдаг — agent draw-ын дараах mp_maxrounds-ыг тэр хугацаанд тавина.
   if (u.pathname === '/rounds') { for (const x of (u.searchParams.get('seq') || '').split(',')) { playRound(x); if (x === 'draw') await new Promise(r => setTimeout(r, 400)); } }
@@ -232,6 +239,6 @@ http.createServer(async (req, res) => {
   if (u.pathname === '/exec-sleep') { Object.assign(cv, { mp_maxrounds: '24', mp_freezetime: '15', mp_ct_default_primary: '', mp_t_default_primary: '' }); log('#MATCHZY sleep.cfg (manual)'); }
   res.writeHead(200, { 'content-type': 'application/json' });
   res.end(JSON.stringify({ map: S.map, autostart: S.autostart, busy: Date.now() < S.busyUntil, cv, sleepAt: S.sleepAt, restarts: S.restarts, configLog: S.configLog.slice(-200), players: S.players, kicked: S.kicked || [],
-    logOn: S.logOn, logHttp: S.logHttp, score: S.score, played: S.played, over: S.over, gameOvers: S.gameOvers, loadmatch: S.loadmatch || [], alltalk: cv.sv_alltalk, warmups: S.warmups || 0, says: S.says || [], paused: !!S.paused, pauseCmds: S.pauseCmds || [],
+    logOn: S.logOn, logHttp: S.logHttp, score: S.score, played: S.played, over: S.over, gameOvers: S.gameOvers, loadmatch: S.loadmatch || [], alltalk: cv.sv_alltalk, demoUrl: S.demoUrl || null, warmups: S.warmups || 0, says: S.says || [], paused: !!S.paused, pauseCmds: S.pauseCmds || [],
     mapCmds: S.mapCmds, spawns: S.spawns.slice(-60), roundEnds: S.roundEnds.slice(-60), cheatsWindows: S.cheatsWindows.slice(-200), cheatsOnAt: S.cheatsOnAt, guard: S.guard, rconConnections: S.rconConnections }));
 }).listen(+ctlPort, '127.0.0.1');

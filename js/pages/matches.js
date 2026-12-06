@@ -157,6 +157,7 @@
       <div class="modal-body">
         ${d.status !== 'completed' ? `<div class="note warn mb" style="display:block">ℹ️ Энэ тоглолт ${STATUS[d.status].toLowerCase()}: ${esc(REASON[d.status_reason] || 'шалтгаан тодорхойгүй')}. Хожил/хожигдолд тооцогдохгүй.</div>` : ''}
         ${rankNote(d)}
+        ${d.demo ? `<div class="row wrap mb" style="gap:10px;align-items:center"><a class="btn sm primary" href="api/berx/demos/${esc(d.demo.id)}/download" download>⬇ Demo татах <span class="dim" style="font-weight:600">(.zip · ${(d.demo.size / 1048576).toFixed(1)}MB)</span></a><a class="link" href="#highlight" style="font-size:12.5px">Яаж үзэх вэ?</a></div>` : ''}
         <div class="mh-teams">${teamTable(d, 'CT')}${teamTable(d, 'T')}</div>
         ${notes.length ? `<div class="dim mt" style="font-size:11.5px">${notes.join(' ')}</div>` : ''}
       </div>`, { size: 'lg' });
