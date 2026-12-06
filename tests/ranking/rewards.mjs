@@ -35,6 +35,7 @@ ok((await fetch(B + '/berx/rewards')).status === 401, 'нэвтрээгүй → 
 let r = await rewards(BADU);
 const imm = r.items[0];
 ok(r.items.length === 1 && imm.prize === 'AK-47 | Head Shot (Minimal Wear)' && imm.cond.rank === 'immortal' && imm.cond.min === 5000 && imm.status === 'open' && !imm.winner, 'анхдагч: IMMORTAL-д анх хүрсэн → AK-47 | Head Shot (MW), нээлттэй');
+ok(imm.skin && imm.skin.weapon === 'AK-47' && imm.skin.name === 'Head Shot' && imm.skin.wear === 'Minimal Wear' && /^https:\/\/community\.akamai\.steamstatic\.com\/economy\/image\/.+\/360fx360f$/.test(imm.skin.image) && imm.description === '', 'бодит Steam зураг (каталогоос), урт тайлбаргүй');
 const t0 = imm.createdAt; await sleep(1500);   // ledger-ийн мөрүүд шагналын дараа, ОДООГООС өмнө
 
 console.log('\n== ялагч автоматаар (ledger)');
@@ -55,11 +56,13 @@ ok((await rewards(BADU)).items[0].winner.nick === 'Tootooroo', 'ялагч тү�
 console.log('\n== admin');
 ok((await act(BADU, 'rewards.create', { title: 'Хуурамч', prize: 'x' })).s === 403, 'энгийн гишүүн шагнал нэмж чадахгүй');
 ok((await act(ADM, 'rewards.create', { title: 'x', prize: '' })).s >= 400, 'хоосон шагнал татгалзана');
-ok((await act(ADM, 'rewards.create', { title: 'DOMINATOR-т анх хүрсэн', prize: 'AWP | Asiimov (FT)', cond: { type: 'first_rank', rank: 'dominator' } })).s === 200, 'admin: DOMINATOR шагнал нэмэв');
+const asiimov = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/data/skins-catalog.json'), 'utf8')).items.find(x => x.wn === 'AWP' && x.n === 'Asiimov');
+ok((await act(ADM, 'rewards.create', { title: 'x x x', skinId: 'nope-1' })).s >= 400, 'каталогт байхгүй skin татгалзана');
+ok((await act(ADM, 'rewards.create', { title: 'DOMINATOR-т анх хүрсэн', skinId: asiimov.id, wear: 'Field-Tested', cond: { type: 'first_rank', rank: 'dominator' } })).s === 200, 'admin: DOMINATOR → AWP | Asiimov (FT) (каталогоос)');
 ok((await act(ADM, 'rewards.create', { title: 'Ace хийсэн хүн', prize: 'Glock-18 | Fade', description: '<script>x</script> 1 round-д 5 kill', cond: { type: 'manual' } })).s === 200, 'admin: гараар шийдэх даалгавар');
 r = await rewards(ADM);
 const dom = r.items.find(x => x.cond.rank === 'dominator'), man = r.items.find(x => x.cond.type === 'manual');
-ok(dom.status === 'open' && !dom.winner, 'DOMINATOR: шинэ шагнал — өмнөх BRP тооцохгүй (нээлттэй)');
+ok(dom.status === 'open' && !dom.winner && dom.prize === 'AWP | Asiimov (Field-Tested)' && dom.skin.image, 'DOMINATOR: нэр каталогоос, зурагтай; өмнөх BRP тооцохгүй (нээлттэй)');
 ok(man && !/<script>/.test(man.description), 'тайлбараас HTML хасагдсан');
 ok((await act(BADU, 'rewards.winner', { id: man.id, userId: BADU.id })).s === 403, 'гишүүн ялагч сонгож чадахгүй');
 ok((await act(ADM, 'rewards.winner', { id: man.id, userId: NOC.id })).s === 200 && (await rewards(ADM)).items.find(x => x.id === man.id).winner.nick === 'Nocturne', 'admin: Nocturne-г ялагчаар сонгов');
@@ -75,6 +78,7 @@ async function page(u, vp, tag) {
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
   await ctx.addCookies([{ name: u.c.split('=')[0], value: u.c.split('=').slice(1).join('='), url: ORIGIN }]);
   await ctx.route(/fonts\.(googleapis|gstatic)|steamcdn|avatars/, r => r.fulfill({ status: 200, body: '' }));
+  await ctx.route(/steamstatic\.com\/economy\/image/, r => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="270"><rect width="360" height="270" fill="#8a4b2a"/></svg>' }));
   const p = await ctx.newPage(); p.on('pageerror', e => errors.push(`${tag} ${e.message}`));
   p.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errors.push(`${tag} console ${m.text()}`); });
   return p;
@@ -93,9 +97,11 @@ if (SHOTS) await T.screenshot({ path: SHOTS + '/w1-rewards-member.png', fullPage
 const D = await page(ADM, { width: 1440, height: 900 }, 'admin');
 await D.goto(ORIGIN + '/#rewards'); await D.waitForSelector('.rw-form');
 ok(/Tootooroo, BaDU аль хэдийн REAPER|Tootooroo.*аль хэдийн REAPER/.test((await act(ADM, 'rewards.create', { title: 'REAPER-т анх', prize: 'x y', cond: { type: 'first_rank', rank: 'reaper' } })).j.error || ''), 'аль хэдийн REAPER байгаа тоглогчтой үед «анх хүрэх» шагнал нэмэхгүй (шалтгаантай)');
-await D.click('.rw-form summary'); await D.fill('#rw-title', 'Сарын MVP'); await D.fill('#rw-prize', 'USP-S | Kill Confirmed'); await D.selectOption('#rw-cond', 'manual');
+await D.click('.rw-form summary'); await D.waitForFunction(() => document.querySelectorAll('#rw-skins option').length > 1000, null, { timeout: 10000 });
+await D.fill('#rw-title', 'Сарын MVP'); await D.fill('#rw-skin', 'USP-S | Kill Confirmed'); await D.selectOption('#rw-wear', 'Factory New'); await D.selectOption('#rw-cond', 'manual');
 await D.click('[data-action="rw-create"]'); await D.waitForFunction(() => /USP-S \| Kill Confirmed/.test(document.querySelector('.page').textContent), null, { timeout: 8000 });
-ok(true, 'admin UI: шинэ шагнал нэмэв (Сарын MVP → USP-S)');
+ok((await rewards(ADM)).items.some(x => x.prize === 'USP-S | Kill Confirmed (Factory New)' && x.skin && x.skin.image), 'admin UI: skin-ийг каталогоос нэрээр хайж нэмэв (USP-S | Kill Confirmed, FN) — зурагтай');
+ok((await D.$$('.rw-img img')).length >= 3, 'карт бүр дээр skin-ий зураг');
 if (SHOTS) await D.screenshot({ path: SHOTS + '/w2-rewards-admin.png', fullPage: true });
 const M = await page(BADU, { width: 390, height: 844 }, 'mobile');
 await M.goto(ORIGIN + '/#rewards'); await M.waitForSelector('.rw-card');
