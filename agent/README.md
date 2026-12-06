@@ -185,3 +185,10 @@ CS2_DIR=C:\cs2-server
 * Casual / Competitive / Practice руу шилжихэд Guard-ийг (кэшээс үл хамааран) унтраана. Ranked AIM-аас гадуур асаалттай үлдсэн бол дараагийн шалгалтаар унтраана.
 * Командын татгалзал (жишээ нь Guard баталгаажаагүй) `⚠ Команд амжилтгүй` гэж бичигдэнэ — launcher "Agent Error / SERVER OFFLINE" гэж харуулахгүй. RCON удааширсан үед ч heartbeat тасрахгүй.
 * Оношилгоо (зөвхөн уншина): `node tools/guard-diagnose.js 5`
+
+## v1.5.5 — Pause засвар, Friendly fire, AIM раундын хязгаар, Deagle only
+* **«Зогсоох» = PAUSE** (`css_forcepause`). Pause үед «Эхлүүлэх» = үргэлжлүүлэх (`css_forceunpause`) — оноо, round хэвээр. Өмнө нь `css_restart` илгээж тоглолтыг дахин эхлүүлдэг байсан.
+* **Friendly fire**: сайтын сонголтыг agent санана (`.berx-arena-state.json` → `ff`). MatchZy `live.cfg` / gamemode cfg / map солих үед дахин 1 болгодог тул `going_live`, `round_start`, AIM `Round_Start`, 30с тутмын тохиргоо уншилтад дахин тавина.
+* **AIM First to N**: CS2 `mp_winlimit`-ээр тоглолт дуусгадаггүй (серверт: First to 30 → 60+ round). Одоо `mp_maxrounds 2N-1` + `mp_match_can_clinch 1` (босго = N). Draw round бүрт maxrounds +1 (эрт дуусахгүй); тэр үед N-д хүрмэгц agent чатад зарлаад warmup руу оруулж дуусгана.
+* **Deagle only** зэвсэг: primary хоосон, CT/T хоёуланд `weapon_deagle`. DB: `supabase/010_deagle.sql` (aim_weapon CHECK-д `deagle`).
+* Өөрчлөгдсөн файл: `berx-agent.js`, `arena-modes.js`. Шинэчлэх: `windows\update-agent-1.5.5.ps1`.
