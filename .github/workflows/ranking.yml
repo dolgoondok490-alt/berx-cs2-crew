@@ -32,6 +32,8 @@ jobs:
         run: node tests/ranking/hardening.mjs
       - name: Historical rating import (008) + dry-run tool on real PostgreSQL 16
         run: node tests/ranking/historical.mjs
+      - name: Roster 0v0 backfill (009) on real PostgreSQL
+        run: node tests/ranking/backfill.mjs
       - name: Ranking end-to-end (site + agent 1.5.0 + fake CS2/MatchZy + SIMULATED BERX Guard + fake Supabase)
         run: node tests/ranking/e2e.mjs
       - name: Regression (Match History + Arena)
