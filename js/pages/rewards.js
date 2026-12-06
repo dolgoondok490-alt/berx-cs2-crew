@@ -47,9 +47,11 @@
         ${it.status !== 'delivered' ? `<button class="btn sm danger" data-action="rw-delete" data-id="${esc(it.id)}">Устгах</button>` : ''}
       </div>` : '';
     return `<article class="card rw-card ${esc(it.status)}">
+      ${it.skin && it.skin.image ? `<div class="rw-img" style="--rc:${esc(it.skin.color || '#eb4b4b')}"><img src="${esc(it.skin.image)}" alt="${esc(it.prize)}" loading="lazy"><span class="chip ${st[1]} rw-st">${st[0]}</span></div>` : ''}
       <div class="rw-top">
-        <div class="rw-prize"><span class="rw-icon">${icon('crown')}</span><div><div class="kpi-label">Шагнал</div><div class="rw-prize-name">${esc(it.prize)}</div></div></div>
-        <span class="chip ${st[1]}">${st[0]}</span>
+        <div class="rw-prize">${it.skin && it.skin.image ? '' : `<span class="rw-icon">${icon('crown')}</span>`}<div><div class="kpi-label">Шагнал${it.skin ? ` · <span style="color:${esc(it.skin.color)}">${esc(it.skin.rarity)}</span>` : ''}</div>
+          <div class="rw-prize-name">${esc(it.skin ? it.skin.weapon + ' | ' + it.skin.name : it.prize)}</div>${it.skin && it.skin.wear ? `<div class="dim" style="font-size:12.5px;font-weight:700">${esc(it.skin.wear)}</div>` : ''}</div></div>
+        ${it.skin && it.skin.image ? '' : `<span class="chip ${st[1]}">${st[0]}</span>`}
       </div>
       <h3 class="rw-title">${esc(it.title)}</h3>
       <div class="rw-cond">🎯 ${esc(cond)}</div>
@@ -59,13 +61,21 @@
       ${adminRow}
     </article>`;
   }
+  // Skin каталог (skin inventory-тай ижил файл) — admin формд нэрээр хайна
+  let skins = null, skinLoading = false;
+  function skinOptions() {
+    if (!skins) { if (!skinLoading) { skinLoading = true; fetch('assets/data/skins-catalog.json', { cache: 'force-cache' }).then(r => r.json()).then(c => { skins = c.items.filter(x => ['weapon', 'knife', 'gloves'].includes(x.k)).map(x => ({ id: x.id, label: `${x.wn} | ${x.n}` })); window.BerxApp.render(); }).catch(() => { skinLoading = false; }); } return ''; }
+    return skins.map(x => `<option value="${esc(x.label)}"></option>`).join('');
+  }
   function form(ranks) {
     return `<details class="card rw-form mb"><summary>${icon('plus')} Шинэ шагнал / даалгавар нэмэх <span class="chip accent">ADMIN</span></summary>
       <div class="rw-grid">
         <label>Гарчиг<input class="input" id="rw-title" maxlength="80" placeholder="Жишээ: DOMINATOR-т анх хүрсэн тоглогч"></label>
-        <label>Шагнал<input class="input" id="rw-prize" maxlength="80" placeholder="Жишээ: AWP | Asiimov (Field-Tested)"></label>
+        <label>Skin (каталогоос хайх)<input class="input" id="rw-skin" list="rw-skins" placeholder="Жишээ: AWP | Asiimov" autocomplete="off"><datalist id="rw-skins">${skinOptions()}</datalist></label>
+        <label>Элэгдэл<select class="input" id="rw-wear">${['Factory New', 'Minimal Wear', 'Field-Tested', 'Well-Worn', 'Battle-Scarred'].map(w => `<option ${w === 'Minimal Wear' ? 'selected' : ''}>${w}</option>`).join('')}</select></label>
+        <label>Эсвэл бусад шагнал (skin биш)<input class="input" id="rw-prize" maxlength="80" placeholder="Жишээ: 20,000₮ дансаар"></label>
         <label>Нөхцөл<select class="input" id="rw-cond">${ranks.filter(r => r.min > 0).map(r => `<option value="rank:${r.id}">${r.name} (${num(r.min)} BRP)-д анх хүрсэн</option>`).join('')}<option value="manual">Админ ялагчийг сонгоно (даалгавар)</option></select></label>
-        <label class="full">Тайлбар<textarea class="input" id="rw-desc" maxlength="400" rows="2" placeholder="Даалгаврын нөхцөл, дүрэм..."></textarea></label>
+        <label class="full">Богино тайлбар (заавал биш)<input class="input" id="rw-desc" maxlength="200" placeholder="Жишээ: 1 round-д 5 kill (Ace)"></label>
       </div>
       <div class="dim" style="font-size:12px;margin:8px 0">«Анх хүрсэн» нөхцөлд шагнал нэмэгдсэн мөчөөс хойш <b>тоглолтоор</b> авсан BRP л тооцогдоно (админ засвар тооцогдохгүй).</div>
       <button class="btn primary" data-action="rw-create">Нэмэх</button>
@@ -83,7 +93,9 @@
     'rw-create'() {
       const v = (id) => (document.getElementById(id) || {}).value || '';
       const c = v('rw-cond');
-      act('rewards.create', { title: v('rw-title'), prize: v('rw-prize'), description: v('rw-desc'), cond: c.startsWith('rank:') ? { type: 'first_rank', rank: c.slice(5) } : { type: 'manual' } }, 'Шагнал нэмэгдлээ');
+      const name = v('rw-skin').trim(), sk = name && skins ? skins.find(x => x.label.toLowerCase() === name.toLowerCase()) : null;
+      if (name && !sk) return window.BerxApp.toast('Skin каталогт олдсонгүй — жагсаалтаас сонгоно уу', '⚠️');
+      act('rewards.create', { title: v('rw-title'), skinId: sk ? sk.id : null, wear: v('rw-wear'), prize: v('rw-prize'), description: v('rw-desc'), cond: c.startsWith('rank:') ? { type: 'first_rank', rank: c.slice(5) } : { type: 'manual' } }, 'Шагнал нэмэгдлээ');
     },
     'rw-deliver'(el) { const undo = !!el.dataset.undo; window.BerxApp.confirm(undo ? 'Олгоогүй болгох уу?' : 'Шагналыг ялагчид олгосон (Steam trade хийсэн) гэж тэмдэглэх үү?', () => act('rewards.deliver', { id: el.dataset.id, undo }, undo ? 'Буцаагдлаа' : 'Олгосон гэж тэмдэглэлээ')); },
     'rw-close'(el) { act('rewards.close', { id: el.dataset.id, reopen: !!el.dataset.reopen }, el.dataset.reopen ? 'Дахин нээгдлээ' : 'Хаагдлаа'); },
