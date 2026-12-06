@@ -18,7 +18,7 @@ const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
 
-const VERSION = '1.5.5';
+const VERSION = '1.6.0';
 
 /* ---------- тохиргоо ---------- */
 (function loadEnv() {
@@ -202,8 +202,10 @@ http.createServer((req, res) => {
     else if (ev === 'match_unpaused' || ev === 'unpause') state.paused = false;
     else if (ev === 'series_start' || ev === 'match_config_load' || ev === 'knife_round_start') { state.phase = ev === 'knife_round_start' ? 'live' : 'warmup'; state.score = { ct: 0, t: 0 }; }
     else if (ev === 'map_picked' || ev === 'side_picked') { /* ignore */ }
+    // BERX TOURNAMENT цуврал (map-ын дүн, дараагийн map, voice)
+    if (!arena.aim && seriesRunner) { try { seriesRunner.onEvent(e); } catch (err) { log('⚠ Цуврал:', err.message); } }
     // Тоглолтын түүх: Competitive-ийн дүн, хил нь MatchZy-ийн өөрийнх (AIM-д MatchZy унтраалттай)
-    if (!arena.aim && matchHistory) matchHistory.onMatchZy(e, { map: state.map, type: arena.matchType === 'ranked' ? 'ranked' : 'casual', serverMode: state.mode,
+    if (!arena.aim && matchHistory) matchHistory.onMatchZy(e, { map: (seriesRunner && seriesRunner.mapFor(e.matchid)) || state.map, type: arena.matchType === 'ranked' ? 'ranked' : 'casual', serverMode: state.mode,
       cheats: state.settings && state.settings.sv_cheats !== undefined ? /^(1|true)$/i.test(String(state.settings.sv_cheats)) : null, guard: state.guard });
     heartbeat().catch(() => {});
   });
@@ -304,6 +306,34 @@ function writeMatchConfig() {
   fs.writeFileSync(path.join(dir, 'berx_match.json'), JSON.stringify(cfg, null, 2));
   return ['matchzy_loadmatch berx_match.json'];
 }
+
+/* ---------- BERX TOURNAMENT: цуврал (agent/series-runner.js) ---------- */
+let seriesRunner = null, latestSeries = null;
+try {
+  const { createSeriesRunner } = require('./series-runner');
+  seriesRunner = createSeriesRunner({
+    cs2Dir: CFG.cs2Dir, log, stateFile: process.env.BERX_SERIES_STATE || undefined,
+    nextMapMs: +process.env.SERIES_NEXT_MAP_MS || undefined, endKickMs: +process.env.SERIES_END_KICK_MS || undefined,
+    send: (c) => rcon.send(c), exec: (c) => rcon.exec(c),
+    mapName: (id) => (installed && installed[id] === false && WORKSHOP[id] ? WORKSHOP[id] : MAPS[id]),
+    spectators: () => (lastTeams.teams.SPEC || []).filter(p => p.steamId).map(p => ({ steamId: p.steamId, nick: p.nick })),
+    kickAll: async (why) => {
+      const rows = parseStatusRows(await rcon.exec('status')).filter(r => !r.bot);
+      for (const r of rows) await rcon.exec(`kickid ${r.userid}`);
+      if (rows.length) log(`⏏ ${rows.length} тоглогчийг серверээс гаргалаа (${why})`);
+    }
+  });
+  if (seriesRunner.state) log(`Цуврал үргэлжилж байна: ${seriesRunner.state.names.team1} vs ${seriesRunner.state.names.team2} (Map ${seriesRunner.state.idx + 1})`);
+} catch (e) { log('⚠ Цуврал (BERX TOURNAMENT) идэвхгүй: agent хавтсанд series-runner.js байгаа эсэхийг шалгана уу —', e.message); }
+const SERIES_HANDLERS = {
+  async series_load(a) {
+    if (!seriesRunner) throw new Error('Agent дээр series-runner.js алга — agent-аа шинэчилнэ үү');
+    if (!state.matchzy) throw new Error('Цувралд MatchZy plugin хэрэгтэй');
+    if (!latestSeries || latestSeries.id !== a.id || latestSeries.status !== 'ready') throw new Error('Цуврал бэлэн биш (veto дуусаагүй эсвэл цуцлагдсан)');
+    return seriesRunner.load(latestSeries, MAPS);
+  },
+  async series_cancel() { if (seriesRunner && seriesRunner.cancel()) log('■ Цуврал цуцлагдлаа'); return []; }
+};
 
 /* =========================================================
  * Workshop map + AIM 1V1 горим (agent/arena-modes.js, agent/workshop-maps.json)
@@ -446,7 +476,7 @@ async function checkGuard(aim) {
 const teamNames = () => ({ CT: state.players.filter(p => p.team === 'CT' && !p.bot).map(p => p.name).slice(0, 5), T: state.players.filter(p => p.team === 'T' && !p.bot).map(p => p.name).slice(0, 5) });
 const needArena = () => { if (!arenaLib || !CATALOG.length) throw new Error('Agent дээр Workshop/AIM модуль алга — agent хавтсанд arena-modes.js, workshop-maps.json хуулаад agent-ийг дахин асаана уу'); };
 // AIM горимд MatchZy-г сэрээх эсвэл тохиргоог эвдэх командууд
-const AIM_BLOCKED = ['apply_teams', 'match_start', 'match_stop', 'knife', 'bot_add', 'warmup_start'];
+const AIM_BLOCKED = ['apply_teams', 'match_start', 'match_stop', 'knife', 'bot_add', 'warmup_start', 'series_load'];
 const sameVal = (a, b) => (a !== null && a !== '' && b !== '' && !isNaN(a) && !isNaN(b)) ? Number(a) === Number(b) : String(a) === String(b);
 
 async function startWorkshop(entry, purpose) {
@@ -691,6 +721,7 @@ async function runCommand(c) {
     if (arena.aim && (c.type === 'changemap' || c.type === 'mode')) { pre = leaveAimCommands(); clearAim(); note = 'AIM-аас гарч өмнөх тохиргоог сэргээлээ. '; }
     else if ((c.type === 'changemap' || c.type === 'mode') && state.guard && state.guard.version) pre = ['css_berx_guard_off'];   // кэшээс үл хамааран (idempotent)   // Practice/Competitive-д Guard унтраалттай
     if (c.type === 'apply_teams') cmds = writeMatchConfig();
+    else if (SERIES_HANDLERS[c.type]) cmds = await SERIES_HANDLERS[c.type](c.args || {});
     else if (ARENA_HANDLERS[c.type]) { const r = await ARENA_HANDLERS[c.type](c.args || {}); cmds = r.cmds || []; note += r.output || ''; }
     else { const h = HANDLERS[c.type]; if (!h) throw new Error('Зөвшөөрөгдөөгүй команд: ' + c.type); cmds = await h(c.args || {}); }
     let out = '';
@@ -735,7 +766,8 @@ async function heartbeat() {
     matchzy: state.matchzy, appliedTeamsVersion: state.appliedTeamsVersion, settings: state.settings, agentVersion: VERSION, humans: humans.length, mapsAvailable: mapsAvailable(),
     skins: skins && skins.enabled ? skins.status() : undefined,
     arena: arenaStatus(),
-    matchType: arena.matchType === 'ranked' ? 'ranked' : 'casual', guard: state.guard
+    matchType: arena.matchType === 'ranked' ? 'ranked' : 'casual', guard: state.guard,
+    series: seriesRunner ? seriesRunner.status() : null
   });
 }
 
@@ -773,6 +805,7 @@ async function tick() {
     await sendHeartbeat();
     const poll = await api('poll');
     if (poll.teams) lastTeams = { teams: poll.teams, version: poll.teamsVersion };
+    latestSeries = poll.series || null;
     // Серверийн хандалт (whitelist / FACEIT cheat-ban) — RCON холбогдсон, status уншигдсан үед л
     if (poll.access && state.online && state.statusOk) { try { await access.apply(poll.access, state.players, state.map); } catch (e) { log('⚠ Серверийн хандалт:', e.message); } }
     let arenaCmd = false;

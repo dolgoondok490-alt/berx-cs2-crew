@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - name: Syntax check
-        run: for f in agent/rcon.js agent/guard.js agent/status.js agent/access.js agent/berx-agent.js agent/arena-modes.js agent/skins-sync.js agent/match-recorder.js agent/match-history.js lib/*.js js/pages/*.js js/services/*.js js/app.js tests/server/fake-cs2.js; do node --check "$f" || exit 1; done
+        run: for f in agent/rcon.js agent/guard.js agent/status.js agent/access.js agent/series-runner.js agent/berx-agent.js agent/arena-modes.js agent/skins-sync.js agent/match-recorder.js agent/match-history.js lib/*.js js/pages/*.js js/services/*.js js/app.js tests/server/fake-cs2.js; do node --check "$f" || exit 1; done
       - name: PowerShell syntax (agent/windows/*.ps1)
         shell: pwsh
         run: |
@@ -32,7 +32,7 @@ jobs:
       - name: BERX Guard end-to-end (real agent + site + fake CS2 with RCON faults)
         run: node tests/server/guard-e2e.mjs
       - name: Server access (whitelist + FACEIT cheat-ban) unit + end-to-end
-        run: node tests/server/access-unit.mjs && node tests/server/access-e2e.mjs
+        run: node tests/server/access-unit.mjs && node tests/server/access-e2e.mjs && node tests/server/series-runner-unit.mjs && node tests/server/series-e2e.mjs && node tests/server/ps1-bom.mjs
       - name: Workshop/AIM unit tests
         run: node tests/server/arena-unit.mjs
       - name: SERVER API regression + Workshop/AIM end-to-end (site + agent + fake CS2)

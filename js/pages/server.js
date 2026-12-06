@@ -184,12 +184,14 @@
         ${sr.status === 'setup' ? `<button class="btn sm primary" data-action="tr-veto-start">▶ Veto эхлүүлэх</button>` : ''}
         ${['veto', 'ready'].includes(sr.status) && sr.veto.length ? '<button class="btn sm" data-action="tr-undo">↶ Сүүлийн veto буцаах</button>' : ''}
         ${sr.status === 'ready' ? `<button class="btn sm primary" data-action="tr-load" ${d.online ? '' : 'disabled title="Сервер offline"'}>${icon('send')} Серверт ачаалах</button>` : ''}
-        ${sr.status !== 'setup' ? '<button class="btn sm danger" data-action="tr-cancel">Цуцлах</button>' : ''}
+        ${sr.status === 'live' && sr.phase === 'warmup' ? `<button class="btn sm primary" data-action="srv-cmd" data-type="match_start" ${d.online ? '' : 'disabled'}>▶ Match эхлүүлэх</button>` : ''}
+        ${sr.status !== 'setup' ? `<button class="btn sm danger" data-action="tr-cancel">${sr.status === 'finished' ? 'Шинэ цуврал' : 'Цуцлах'}</button>` : ''}
       </div>` : '';
     return `<div class="card tr-card">
       ${CardHead('trophy', `BERX TOURNAMENT <span class="chip accent" style="margin-left:6px">${FMT[sr.format]}</span>`, fmtSeg)}
       ${stepper}
       ${ctrl}
+      ${sr.status === 'live' ? `<div class="tr-turn mine">● Серверт явж байна — Map ${sr.idx + 1}/${sr.maps.length} (${esc(A.mapInfo(sr.maps[sr.idx].map).name)}). ${sr.phase === 'live' ? 'Тоглолт явагдаж байна.' : sr.phase === 'between' ? 'Дараагийн map удахгүй автоматаар ачаалагдана.' : admin ? 'Тоглогчид орсны дараа «▶ Match эхлүүлэх» дарна (knife → тал сонголт автоматаар).' : 'Серверт орж багтайгаа нэгдэнэ үү.'}</div>` : ''}
       ${vetoBoard(d)}
       ${mapsList(d)}
     </div>`;
@@ -226,7 +228,10 @@
       : (sr.results || []).length ? `<div class="tr-score">${esc(sr.names.team1)} <b>${wins.team1} : ${wins.team2}</b> ${esc(sr.names.team2)}</div>` : '';
     return head + top + `<div class="tr-maplist">${sr.maps.map((m, i) => {
       const r = res[i], mi = A.mapInfo(m.map);
-      const win = r && r.winner ? `<span class="win"><b>${esc(sr.names[r.winner])}</b> WIN ${r.winner === 'team1' ? r.score1 : r.score2}-${r.winner === 'team1' ? r.score2 : r.score1}</span>` : r && r.live ? `<span class="warn">LIVE ${r.score1 ?? 0}:${r.score2 ?? 0}</span>` : '<span class="dim">Тоглоогүй</span>';
+      const cur = sr.status === 'live' && i === sr.idx && !r;
+      const win = r && r.winner ? `<span class="win"><b>${esc(sr.names[r.winner])}</b> WIN ${r.winner === 'team1' ? r.score1 : r.score2}-${r.winner === 'team1' ? r.score2 : r.score1}</span>`
+        : cur && sr.phase === 'live' ? `<span class="warn">● LIVE ${esc(sr.names.team1)} ${sr.live ? sr.live.score1 : 0} : ${sr.live ? sr.live.score2 : 0} ${esc(sr.names.team2)}</span>`
+        : cur ? '<span class="warn">Warmup · тоглогчдыг хүлээж байна</span>' : sr.status === 'live' && i === sr.idx + 1 && sr.phase === 'between' ? '<span class="warn">Удахгүй ачаалагдана...</span>' : '<span class="dim">Тоглоогүй</span>';
       return `<div class="tr-mrow"><span class="tr-mn">MAP ${i + 1}</span><span class="tr-mimg" style="${mi.img ? `--img:url(${mi.img})` : ''}"></span>
         <b>${esc(mi.name)}</b><span class="dim tr-by">${m.by === 'decider' ? 'Decider' : 'Pick · ' + esc(sr.names[m.by])} · ${sideTxt(m)}</span>${win}</div>`;
     }).join('')}</div>`;
@@ -376,7 +381,7 @@
       window.BerxApp.confirm(`${m} — ${t.act === 'ban' ? 'BAN' : 'PICK'} хийх үү?`, () => act('series.veto', { map: el.dataset.map }, `${m} ${t.act === 'ban' ? 'ban' : 'pick'} хийгдлээ`));
     },
     'tr-undo'() { window.BerxApp.confirm('Сүүлийн veto алхмыг буцаах уу?', () => act('series.veto_undo', {}, 'Буцаагдлаа')); },
-    'tr-cancel'() { window.BerxApp.confirm('Цувралыг цуцлах уу? Veto, үр дүн арилж, баг дахин нээгдэнэ.', () => act('series.cancel', {}, 'Цуцлагдлаа')); },
+    'tr-cancel'() { const fin = ui().data.series.status === 'finished'; window.BerxApp.confirm(fin ? 'Шинэ цуврал эхлүүлэх үү? (Дууссан цуврал тоглолтын түүхэд хадгалагдсан.)' : 'Цувралыг цуцлах уу? Veto, үр дүн арилж, баг дахин нээгдэнэ. Серверт явж байвал зогсооно.', () => act('series.cancel', {}, fin ? 'Шинэ цуврал' : 'Цуцлагдлаа')); },
     'tr-load'() { const sr = ui().data.series; window.BerxApp.confirm(`${sr.names.team1} vs ${sr.names.team2} (${FMT[sr.format]}) — 1-р map-ыг (${A.mapInfo(sr.maps[0].map).name}) серверт ачаалах уу? Зөвхөн багийн тоглогчид серверт орно.`, () => cmd('series_load', { id: sr.id }, 'Цувралыг серверт ачаалах')); },
     'srv-cmd'(el) {
       const args = {}; Object.keys(el.dataset).filter(k => k.startsWith('arg')).forEach(k => { args[k.slice(3).toLowerCase()] = el.dataset[k]; });

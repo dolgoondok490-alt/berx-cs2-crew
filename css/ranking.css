@@ -216,3 +216,10 @@
 @media (max-width: 900px) { .tr-pool { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tr-mrow { grid-template-columns: auto 1fr auto; } .tr-mimg, .tr-by { display: none; } }
 @media (max-width: 640px) { .tr-teams .teams-grid { grid-template-columns: 1fr; } .tr-teams .vs { flex-direction: row; gap: 8px; font-size: 24px; } .tr-pool { grid-template-columns: repeat(3, minmax(0, 1fr)); } .srv-tabs-big button { font-size: 14px; height: 46px; } }
 .adm-box h4.mt { margin-top: 16px; }
+/* Тоглолтын түүх: BERX TOURNAMENT цуврал */
+.mh-ser { font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 6px; background: var(--accent-soft); color: var(--accent-2); }
+.mh-srow { padding: 12px 0; border-top: 1px solid var(--line); } .mh-srow:first-of-type { border-top: 0; }
+.mh-shead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .mh-shead b { font-size: 15px; } .mh-shead .mh-res { margin-left: auto; }
+.mh-smaps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.mh-smap { display: inline-flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, .04); font-size: 13px; text-align: left; }
+button.mh-smap:hover { background: rgba(255, 106, 0, .12); }

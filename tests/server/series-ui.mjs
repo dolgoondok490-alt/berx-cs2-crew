@@ -95,6 +95,27 @@ if (SHOTS) await D.screenshot({ path: SHOTS + '/s4-desktop-veto-done.png', fullP
 ok((await act(ADM, 'series.veto_undo')).s === 200 && (await state(ADM)).series.status === 'veto', 'admin: сүүлийн veto буцаах');
 ok((await act(ADM, 'series.veto', { map: 'dust2' })).s === 200, 'дахин сонгосон');
 
+console.log('\n== серверт явж буй / дууссан (agent heartbeat, simulated)');
+const sid = (await state(ADM)).series.id;
+const hb = (series) => fetch(B + '/server/agent/heartbeat', { method: 'POST', headers: { authorization: 'Bearer ' + SECRET, 'content-type': 'application/json' }, body: JSON.stringify({ online: true, map: 'de_inferno', phase: 'live', players: [], matchzy: true, agentVersion: '1.6.0', series }) });
+await hb({ id: sid, idx: 1, phase: 'live', live: { score1: 7, score2: 5 }, results: [{ idx: 0, map: 'mirage', winner: 'team1', score1: 13, score2: 9, team1Start: 'T', ref: 'matchzy:123450:0' }] });
+st = await state(ADM);
+ok(st.series.status === 'live' && st.series.results.length === 1 && st.series.live.score1 === 7, 'agent-ийн явц → сайт: LIVE, Map 1 дүн, Map 2 оноо');
+ok((await hb({ id: sid, idx: 1, phase: 'finished', winner: 'team1', results: [{ idx: 0, map: 'mirage', winner: 'team1', score1: 13, score2: 9 }] })).ok && (await state(ADM)).series.status === 'live', 'agent «finished» гэсэн ч 1 хожилтой BO3-ыг сайт дуусгахгүй (өөрөө дахин тооцно)');
+await hb({ id: sid, idx: 1, phase: 'live', live: { score1: 7, score2: 5 }, results: [{ idx: 0, map: 'mirage', winner: 'team1', score1: 13, score2: 9, team1Start: 'T', ref: 'matchzy:123450:0' }] });
+await D.reload(); await D.waitForSelector('.tr-mrow');
+ok(await D.$eval('.tr-card', e => /Team BaDU WIN 13-9/.test(e.textContent) && /● LIVE Team BaDU 7 : 5 Team DUKK/.test(e.textContent) && /1 : 0/.test(e.textContent)), 'UI: «Mirage — Team BaDU WIN 13-9», Map 2 LIVE 7:5, цуврал 1:0');
+ok(!!(await D.$('.tr-team .tr-locked')), 'тоглолтын үед баг түгжигдсэн');
+if (SHOTS) await D.screenshot({ path: SHOTS + '/s7-desktop-live.png', fullPage: true });
+await hb({ id: sid, idx: 1, phase: 'finished', winner: 'team1', results: [{ idx: 0, map: 'mirage', winner: 'team1', score1: 13, score2: 9, ref: 'matchzy:123450:0' }, { idx: 1, map: 'inferno', winner: 'team1', score1: 13, score2: 11, ref: 'matchzy:123451:0' }] });
+st = await state(ADM);
+ok(st.series.status === 'finished' && st.series.winner === 'team1', 'цуврал дууссан: Team BaDU 2-0');
+const hist = ((await (await fetch(PG + '/__dump')).json()).berx_series || []);
+ok(hist.length === 1 && hist[0].winner === 'team1' && hist[0].score1 === 2 && hist[0].team1_name === 'Team BaDU', 'тоглолтын түүхэд хадгалагдсан (berx_series)');
+await D.reload(); await D.waitForSelector('.tr-winner');
+ok(await D.$eval('.tr-winner', e => /Team BaDU/.test(e.textContent) && /WIN 2-0/.test(e.textContent)), 'UI: 🏆 Team BaDU WIN 2-0');
+if (SHOTS) await D.screenshot({ path: SHOTS + '/s8-desktop-finished.png', fullPage: true });
+
 console.log('\n== AIM MAP таб / mobile');
 await D.click('[data-action="srv-tab"][data-tab="aim"]'); await D.waitForSelector('.aim-form, .tr-teams');
 ok(!(await D.$('.tr-card')) && await D.$eval('.page', e => /Багууд/.test(e.textContent)), 'AIM MAP таб: AIM тохиргоо + багууд');
@@ -103,7 +124,7 @@ const M = await page(P.Tootooroo, { width: 390, height: 844 }, 'mobile');
 await M.goto(ORIGIN + '/#server'); await M.waitForSelector('.tr-card');
 ok(await M.evaluate(() => document.documentElement.scrollWidth <= 390), 'mobile 390: хэвтээ scroll алга');
 if (SHOTS) await M.screenshot({ path: SHOTS + '/s6-mobile-server.png', fullPage: true });
-ok((await act(ADM, 'series.cancel')).s === 200 && (await state(ADM)).series.status === 'setup' && (await act(P.Hercules, 'server.leave')).s === 200, 'цуцалсны дараа баг дахин нээгдэнэ');
+ok((await act(ADM, 'series.cancel')).s === 200 && (await state(ADM)).series.status === 'setup' && (await act(P.Hercules, 'server.leave')).s === 200, '«Шинэ цуврал» → баг дахин нээгдэнэ');
 ok((await act(NOSTEAM, 'server.join', { team: 'CT' })).s >= 400, 'Steam-гүй хүн багт орохгүй');
 
 ok(errors.length === 0, 'console/page алдаа алга' + (errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''));
