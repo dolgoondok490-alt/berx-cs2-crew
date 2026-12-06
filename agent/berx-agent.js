@@ -18,7 +18,7 @@ const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
 
-const VERSION = '1.5.3';
+const VERSION = '1.5.4';
 
 /* ---------- тохиргоо ---------- */
 (function loadEnv() {
@@ -54,6 +54,7 @@ if (!CFG.rconPassword) fatal('RCON_PASSWORD agent/.env-д тохируулна �
 /* Source RCON client → agent/rcon.js (1.5.1: дараалал, echo маркер, timeout/хоосон хариу ялгах, дахин холболт) */
 const { Rcon } = require('./rcon');
 const { parseStatusRows, findUserid } = require('./status');
+const { createAccess } = require('./access');
 const { createGuard } = require('./guard');
 
 /* ---------- state ---------- */
@@ -708,6 +709,13 @@ async function heartbeat() {
   });
 }
 
+const access = createAccess({
+  cs2Dir: CFG.cs2Dir, log, send: (cmd) => rcon.exec(cmd),
+  kick: async (p, why) => {
+    await rcon.exec(`say [BERX] ${String(p.name || '').replace(/[";]/g, '').slice(0, 32)} — ${why}. Сайтад бүртгүүлж Steam-ээ холбоно уу.`);
+    for (const c of await HANDLERS.kick({ steamId: p.steamId })) await rcon.exec(c);
+  }
+});
 let busy = false, lastErr = '', lastHeartbeatAt = 0, hbInFlight = false;
 // RCON уншилт удааширсан үед ч (timeout, map ачаалал) сайт руу heartbeat тасралтгүй явна → "SERVER OFFLINE" гэж буруу харагдахгүй
 async function sendHeartbeat() {
@@ -735,6 +743,8 @@ async function tick() {
     await sendHeartbeat();
     const poll = await api('poll');
     if (poll.teams) lastTeams = { teams: poll.teams, version: poll.teamsVersion };
+    // Серверийн хандалт (whitelist / FACEIT cheat-ban) — RCON холбогдсон, status уншигдсан үед л
+    if (poll.access && state.online && state.statusOk) { try { await access.apply(poll.access, state.players, state.map); } catch (e) { log('⚠ Серверийн хандалт:', e.message); } }
     let arenaCmd = false;
     for (const c of poll.commands || []) {
       const res = state.online ? await runCommand(c) : { ok: false, output: 'Сервер offline (RCON холбогдоогүй)' };
