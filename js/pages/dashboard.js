@@ -26,7 +26,7 @@
   function loadRecent() {
     const u = ui(); if (u.recentLoading) return;
     u.recentLoading = true;
-    get('berx/matches?mine=1&limit=8').then(d => { u.recent = d; }).catch(() => { u.recent = { items: [], error: true }; }).finally(() => { u.recentLoading = false; rerender(); });
+    get('berx/matches?limit=8').then(d => { u.recent = d; }).catch(() => { u.recent = { items: [], error: true }; }).finally(() => { u.recentLoading = false; rerender(); });
   }
 
   /* ---------- 1. BRP карт ---------- */

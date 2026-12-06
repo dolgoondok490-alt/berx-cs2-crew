@@ -5,7 +5,7 @@
   'use strict';
   const U = window.BerxUI, A = window.BerxAPI, S = window.BerxStore, PAGES = window.BerxPages;
   const { icon, esc, Avatar } = U;
-  const ROUTES = ['dashboard', 'stats', 'leaderboard', 'server', 'matches', 'skins', 'admin'];   // Тоглох урилга, Awards, BERX RANKING хуудсыг хассан (хуучин холбоос → Нүүр)
+  const ROUTES = ['dashboard', 'stats', 'leaderboard', 'server', 'matches', 'skins', 'admin', 'highlight'];   // Тоглох урилга, Awards, BERX RANKING хуудсыг хассан (хуучин холбоос → Нүүр)
   const root = document.getElementById('app');
 
   const App = window.BerxApp = {
@@ -173,6 +173,7 @@
 
   /* ---------- Global actions ---------- */
   const actions = {
+    'mh-user'(el) { PAGES.matches && PAGES.matches.openUser(el.dataset.id); },
     go(el) {
       const r = el.dataset.route;
       if (el.dataset.member) PAGES.stats.ui().member = el.dataset.member;

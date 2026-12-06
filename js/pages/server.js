@@ -15,7 +15,7 @@
   const MODE = { competitive: 'Competitive 5v5', wingman: 'Wingman 2v2', '1v1': '1v1', practice: 'Practice' };
   const WS_PHASE = { requested: ['Хүсэлт илгээгдлээ', 'warn', 0], downloading: ['Workshop-оос татаж байна', 'warn', 1], loading: ['Map ачаалж байна', 'warn', 2],
     configuring: ['AIM тохиргоо хэрэгжүүлж байна', 'warn', 3], ready: ['Бэлэн', 'win', 4], error: ['Алдаа', 'loss', -1] };
-  const WEAPON_LABELS = { ak47: 'AK-47', m4a4: 'M4A4', m4a1s: 'M4A1-S', awp: 'AWP' };
+  const WEAPON_LABELS = { ak47: 'AK-47', m4a4: 'M4A4', m4a1s: 'M4A1-S', awp: 'AWP', deagle: 'Deagle only' };
   const wsList = (d) => (d && d.catalog && d.catalog.workshop) || [];
   // Серверийн map нэр workshop catalog-ийн аль map вэ ("aim_map", "workshop/3469339086/aim_map")
   const wsOf = (d, name) => { if (!name) return null; const n = String(name).toLowerCase().replace(/\\/g, '/'); return wsList(d).find(m => (m.mapNames || [m.mapName]).some(x => n === x || n.endsWith('/' + x)) || n.includes('/' + m.workshopId + '/')) || null; };
@@ -266,9 +266,10 @@
           <div class="row wrap" style="gap:6px">
             <button class="btn sm" data-action="srv-cmd" data-type="warmup_start" ${dis}>Warmup эхлүүлэх</button>
             <button class="btn sm" data-action="srv-cmd" data-type="warmup_end" ${dis}>Warmup дуусгах</button>
-            <button class="btn sm primary" data-action="srv-cmd" data-type="match_start" ${dis}>▶ Match эхлүүлэх</button>
+            <button class="btn sm primary" data-action="srv-cmd" data-type="match_start" ${dis}>${s.paused ? '▶ Үргэлжлүүлэх' : '▶ Match эхлүүлэх'}</button>
             <button class="btn sm" data-action="srv-cmd" data-type="match_restart" ${dis}>↻ Restart</button>
-            <button class="btn sm danger" data-action="srv-cmd" data-type="match_stop" ${dis}>■ Зогсоох</button>
+            <button class="btn sm danger" data-action="srv-cmd" data-type="match_stop" ${dis || (s.paused ? 'disabled' : '')}>⏸ Түр зогсоох</button>
+            ${s.paused ? '<span class="chip warn">⏸ PAUSE — «Үргэлжлүүлэх» дарвал оноо хэвээр үргэлжилнэ</span>' : ''}
           </div>
           <h4 class="mt">Дараагийн тоглолтын төрөл ${typeChip(d.ranked && d.ranked.matchType === 'ranked')}</h4>
           ${typeSeg(d.ranked && d.ranked.matchType === 'ranked' ? 'ranked' : 'casual', 'comp-type', d.ranked && !d.ranked.competitive.ok ? d.ranked.competitive.why : (!d.online ? 'Сервер offline' : null))}
@@ -323,7 +324,7 @@
     'srv-cmd'(el) {
       const args = {}; Object.keys(el.dataset).filter(k => k.startsWith('arg')).forEach(k => { args[k.slice(3).toLowerCase()] = el.dataset[k]; });
       const type = el.dataset.type, label = (ui().data && ui().data.commandTypes && ui().data.commandTypes[type]) || type;
-      const danger = ['match_stop', 'match_restart', 'changemap', 'mode'].includes(type);
+      const danger = ['match_restart', 'changemap', 'mode'].includes(type);
       if (danger) window.BerxApp.confirm(`«${label}${args.map ? ' → ' + A.mapInfo(args.map).name : args.value ? ' → ' + args.value : ''}» — серверт илгээх үү?`, () => cmd(type, args, label));
       else cmd(type, args, label);
     },

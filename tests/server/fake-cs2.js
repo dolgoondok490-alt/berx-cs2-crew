@@ -80,11 +80,13 @@ function loadMap(m) {
   }, 1000);
 }
 // CS2 HTTP log: logaddress_add_http-ээр бүртгэсэн хаяг руу мөрүүдийг POST хийнэ (log on үед)
+let emitChain = Promise.resolve();
 function emit(lines) {
   if (!S.logOn) return;
   const ts = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }) + ' - ' + new Date().toTimeString().slice(0, 8) + '.000';
   const body = lines.map(l => `${ts} - ${l}`).join('\n');
-  for (const u of S.logHttp) fetch(u, { method: 'POST', body }).catch(() => {});
+  // Бодит CS2 шиг дарааллаар (өмнөх илгээлт дууссаны дараа) — зэрэг fetch нь мөрийн дарааллыг холих байсан
+  for (const u of S.logHttp) emitChain = emitChain.then(() => fetch(u, { method: 'POST', body }).catch(() => {}));
 }
 function playRound(winner) {
   if (S.over) return;
@@ -94,7 +96,8 @@ function playRound(winner) {
   if (winner === 'CT' || winner === 'T') emit([`Team "${winner === 'CT' ? 'CT' : 'TERRORIST'}" triggered "SFUI_Notice_${winner === 'CT' ? 'CTs' : 'Terrorists'}_Win" (CT "${S.score.ct}") (T "${S.score.t}")`]);
   else emit(['World triggered "SFUI_Notice_Round_Draw"']);
   const wl = +cv.mp_winlimit, mr = +cv.mp_maxrounds, half = Math.floor(mr / 2);
-  const end = (wl > 0 && (S.score.ct >= wl || S.score.t >= wl)) || S.played >= mr || (+cv.mp_match_can_clinch && (S.score.ct > half || S.score.t > half));
+  // Бодит CS2 шиг: mp_winlimit тоглолтыг ДУУСГАХГҮЙ (серверт ажиглагдсан) — зөвхөн maxrounds + clinch
+  const end = S.played >= mr || (+cv.mp_match_can_clinch && (S.score.ct > half || S.score.t > half));
   if (end) { S.over = true; S.gameOvers++; emit([`Game Over: competitive mg_active ${S.map} score ${S.score.ct}:${S.score.t} after 3 min`]); }
   else roundStart('round');
 }
@@ -110,6 +113,10 @@ function run(body) {
   if (c === 'css_plugins list') return '[#1:LOADED]: "MatchZy"\n[#2:LOADED]: "WeaponPaints"';
   if (c === 'maps *') return 'de_mirage.vpk de_dust2.vpk de_inferno.vpk de_nuke.vpk de_ancient.vpk de_anubis.vpk de_cache.vpk';
   if (w[0] === 'changelevel') { loadMap(w[1]); return ''; }
+  if (w[0] === 'mp_warmup_start') { S.warmups = (S.warmups || 0) + 1; S.over = true; emit(['World triggered "Warmup_Start"']); return ''; }
+  if (w[0] === 'say') { (S.says ||= []).push(c.slice(4)); return ''; }
+  if (['css_forcepause', 'mp_pause_match'].includes(w[0])) { S.paused = true; S.pauseCmds = (S.pauseCmds || []).concat(w[0]); return ''; }
+  if (['css_forceunpause', 'mp_unpause_match'].includes(w[0])) { S.paused = false; S.pauseCmds = (S.pauseCmds || []).concat(w[0]); return ''; }
   if (w[0] === 'host_workshop_map') {
     if (S.failNext) { S.failNext = false; return `Failed to download workshop item ${w[1]}`; }
     const mapName = WORKSHOP[w[1]]; if (!mapName) return `Failed to download workshop item ${w[1]}`;
@@ -211,13 +218,15 @@ http.createServer(async (req, res) => {
     if (u.searchParams.get('fragment') !== null) S.fragment = u.searchParams.get('fragment') === '1';
   }
   if (u.pathname === '/round') playRound(u.searchParams.get('w'));
-  if (u.pathname === '/rounds') { for (const x of (u.searchParams.get('seq') || '').split(',')) playRound(x); }
+  if (u.pathname === '/set') { const k = u.searchParams.get('k'); if (Object.prototype.hasOwnProperty.call(cv, k)) setCv(k, u.searchParams.get('v')); }   // cfg/map дарж бичихийг дууриана
+  // Бодит серверт round хооронд restart delay (≥1с) байдаг — agent draw-ын дараах mp_maxrounds-ыг тэр хугацаанд тавина.
+  if (u.pathname === '/rounds') { for (const x of (u.searchParams.get('seq') || '').split(',')) { playRound(x); if (x === 'draw') await new Promise(r => setTimeout(r, 400)); } }
   if (u.pathname === '/no-winlimit') S.noWinlimit = u.searchParams.get('v') !== '0';
   if (u.pathname === '/lock-freeze') { S.lockFreeze = u.searchParams.get('v') !== '0'; if (S.lockFreeze) cv.mp_freezetime = '15'; }
   if (u.pathname === '/map-every-round') S.everyRound = u.searchParams.get('v') !== '0';
   if (u.pathname === '/exec-sleep') { Object.assign(cv, { mp_maxrounds: '24', mp_freezetime: '15', mp_ct_default_primary: '', mp_t_default_primary: '' }); log('#MATCHZY sleep.cfg (manual)'); }
   res.writeHead(200, { 'content-type': 'application/json' });
   res.end(JSON.stringify({ map: S.map, autostart: S.autostart, busy: Date.now() < S.busyUntil, cv, sleepAt: S.sleepAt, restarts: S.restarts, configLog: S.configLog.slice(-200), players: S.players, kicked: S.kicked || [],
-    logOn: S.logOn, logHttp: S.logHttp, score: S.score, played: S.played, over: S.over, gameOvers: S.gameOvers,
+    logOn: S.logOn, logHttp: S.logHttp, score: S.score, played: S.played, over: S.over, gameOvers: S.gameOvers, warmups: S.warmups || 0, says: S.says || [], paused: !!S.paused, pauseCmds: S.pauseCmds || [],
     mapCmds: S.mapCmds, spawns: S.spawns.slice(-60), roundEnds: S.roundEnds.slice(-60), cheatsWindows: S.cheatsWindows.slice(-200), cheatsOnAt: S.cheatsOnAt, guard: S.guard, rconConnections: S.rconConnections }));
 }).listen(+ctlPort, '127.0.0.1');

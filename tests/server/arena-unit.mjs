@@ -29,16 +29,21 @@ ok(A.validateCatalog({ maps: [{ id: 'aim_x', category: 'aim', workshopId: '12345
 // ---------- AIM тохиргоо ----------
 for (const r of [10, 13, 16, 30, 60]) {
   const c = A.aimConfig({ size: 1, weapon: 'ak47', rounds: r });
-  ok(c.includes('mp_winlimit ' + r) && c.includes('mp_maxrounds ' + (4 * r - 1)), `First to ${r} → mp_winlimit ${r}, maxrounds ${4 * r - 1} (хязгаар болохгүй)`);
-  const f = A.aimConfig({ size: 1, weapon: 'ak47', rounds: r }, { winlimit: false });
-  ok(f.includes('mp_winlimit 0') && f.includes('mp_maxrounds ' + (2 * r - 1)) && f.includes('mp_match_can_clinch 1'), `fallback First to ${r} → maxrounds ${2 * r - 1} + clinch`);
+  ok(c.includes('mp_winlimit 0') && c.includes('mp_maxrounds ' + (2 * r - 1)) && c.includes('mp_match_can_clinch 1'), `First to ${r} → maxrounds ${2 * r - 1} + clinch (CS2 mp_winlimit-ээр дуусгадаггүй)`);
+  const f = A.aimConfig({ size: 1, weapon: 'ak47', rounds: r }, { draws: 3 });
+  ok(f.includes('mp_maxrounds ' + (2 * r + 2)) && A.aimExpect({ size: 1, weapon: 'ak47', rounds: r }, { draws: 3 }).required.mp_maxrounds === String(2 * r + 2), `First to ${r} + 3 draw → maxrounds ${2 * r + 2} (эрт дуусахгүй)`);
 }
 ok(JSON.stringify(A.ROUNDS) === '[10,13,16,30,60]', 'round сонголт: 10, 13, 16, 30, 60');
 ok(!A.aimConfig({ size: 1, weapon: 'ak47', rounds: 10 }, { restart: false }).includes('mp_restartgame 1') && A.aimConfig({ size: 1, weapon: 'ak47', rounds: 10 }).includes('mp_restartgame 1'), 'тоглолтын дундах засвар mp_restartgame-гүй (оноо тэглэхгүй)');
 const exp = A.aimExpect({ size: 1, weapon: 'awp', rounds: 60 });
 ok(exp.required.sv_cheats === '0' && exp.required.mp_timelimit === '0' && exp.required.mp_ct_default_secondary === 'weapon_usp_silencer' && exp.required.mp_t_default_secondary === 'weapon_glock', 'readback required: sv_cheats 0, timelimit 0, USP/Glock (map-ын sv_cheats 1 / 60 мин / Deagle-ийн эсрэг)');
 ok(exp.required.mp_freezetime === '0' && exp.required.mp_round_restart_delay === '1' && exp.required.bot_quota === '0' && exp.required.mp_limitteams === '0' && exp.required.mp_autoteambalance === '0' && exp.required.mp_buytime === '0' && exp.required.mp_halftime === '0', 'readback required: freezetime 0, round restart delay 1, bot 0, balance/limit off, buytime 0, тал солихгүй');
-ok(exp.optional.mp_winlimit === '60' && exp.optional.mp_equipment_reset_rounds === '1', 'readback optional: mp_winlimit 60, equipment reset 1');
+ok(!('mp_winlimit' in exp.optional) && exp.optional.mp_equipment_reset_rounds === '1' && exp.required.mp_maxrounds === '119', 'readback: maxrounds 119 (required), equipment reset 1 (optional)');
+const de = A.aimConfig({ size: 1, weapon: 'deagle', rounds: 13 }), dx = A.aimExpect({ size: 1, weapon: 'deagle', rounds: 13 }).required;
+ok(de.includes('mp_ct_default_primary ""') && de.includes('mp_t_default_primary ""') && de.includes('mp_ct_default_secondary weapon_deagle') && de.includes('mp_t_default_secondary weapon_deagle')
+  && dx.mp_ct_default_primary === '' && dx.mp_t_default_secondary === 'weapon_deagle' && A.WEAPON_LABELS.deagle === 'Deagle only' && A.aimSettings({ size: 2, weapon: 'deagle', rounds: 13 }).weapon === 'deagle', 'Deagle only: primary хоосон, CT/T Deagle; сонголтоор зөвшөөрөгдөнө');
+const draw = A.parseLogLine('L 12/07/2026 - 01:00:00: World triggered "SFUI_Notice_Round_Draw" (CT "4") (T "5")'), draw2 = A.parseLogLine('World triggered "SFUI_Notice_Round_Draw"');
+ok(draw && draw.type === 'round' && draw.draw && draw.ct === 4 && draw.t === 5 && draw2 && draw2.draw && draw2.ct === null, 'log: draw round танигдана (оноотой/оноогүй)');
 const cfg = A.aimConfig({ size: 2, weapon: 'm4a1s', rounds: 13 });
 for (const c of ['bot_kick', 'bot_quota 0', 'mp_autoteambalance 0', 'mp_limitteams 0', 'mp_freezetime 0', 'mp_round_restart_delay 1', 'mp_buytime 0', 'mp_equipment_reset_rounds 1', 'mp_overtime_enable 0', 'mp_match_can_clinch 1', 'mp_halftime 0', 'mp_ct_default_primary weapon_m4a1_silencer', 'mp_t_default_primary weapon_m4a1_silencer', 'mp_match_end_restart 1', 'mp_restartgame 1'])
   ok(cfg.includes(c), 'AIM cfg: ' + c);
@@ -74,14 +79,14 @@ ok(rc.every(c => /^[\w .:"\-]+$/.test(c)), 'restoreCommands: аюулгүй тэ
 const MAPFIX = JSON.parse(fs.readFileSync(new URL('./fixtures/aim_map1v1cfg-entities.json', import.meta.url), 'utf8'));
 ok(MAPFIX.workshopId === aim.workshopId && MAPFIX.mapName === aim.mapName, 'fixture: бодит map-аас задалсан entity — catalog-той таарна');
 const mapCmds = [...MAPFIX.onMapSpawn, ...MAPFIX.onNewGame, ...MAPFIX.onNewGameRelay];
-for (const [w, r] of [['awp', 10], ['ak47', 60], ['m4a1s', 13]]) for (const wl of [true, false]) {
-  const st = { size: 1, weapon: w, rounds: r }, g = A.aimGuard(st, { winlimit: wl }), req = A.aimExpect(st, { winlimit: wl }).required;
+for (const [w, r] of [['awp', 10], ['ak47', 60], ['m4a1s', 13]]) for (const wl of [0, 2]) {
+  const st = { size: 1, weapon: w, rounds: r }, g = A.aimGuard(st, { draws: wl }), req = A.aimExpect(st, { draws: wl }).required;
   const conflicts = mapCmds.map(c => c.split(' ')).filter(([k, v]) => k in req && String(req[k]) !== v).map(([k]) => k);
-  ok(conflicts.length >= 6 && conflicts.every(k => g.some(c => c.startsWith(k + ' '))), `guard ${w} first to ${r}${wl ? '' : ' (fallback)'}: map-ын зөрчилтэй ${conflicts.length} convar-ыг бүгдийг дахин тавина (${conflicts.join(', ')})`);
+  ok(conflicts.length >= 6 && conflicts.every(k => g.some(c => c.startsWith(k + ' '))), `guard ${w} first to ${r}${wl ? ' (+' + wl + ' draw)' : ''}: map-ын зөрчилтэй ${conflicts.length} convar-ыг бүгдийг дахин тавина (${conflicts.join(', ')})`);
 }
 const g = A.aimGuard({ size: 1, weapon: 'awp', rounds: 10 });
 ok(g[0] === 'sv_cheats 0' && !g.includes('mp_restartgame 1') && !g.includes('bot_kick') && !g.includes('mp_warmup_end'), 'guard: sv_cheats 0 эхэнд; mp_restartgame/bot_kick/warmup_end байхгүй (оноо тэглэхгүй)');
-ok(['mp_round_restart_delay 1', 'mp_t_default_primary weapon_awp', 'mp_t_default_secondary weapon_glock', 'mp_ct_default_secondary weapon_usp_silencer', 'mp_maxrounds 39', 'mp_winlimit 10', 'mp_timelimit 0', 'mp_startmoney 0', 'mp_freezetime 0'].every(c => g.includes(c)), 'guard: delay 1, AWP, USP/Glock, First to 10, timelimit 0, мөнгө 0, freeze 0');
+ok(['mp_round_restart_delay 1', 'mp_t_default_primary weapon_awp', 'mp_t_default_secondary weapon_glock', 'mp_ct_default_secondary weapon_usp_silencer', 'mp_maxrounds 19', 'mp_winlimit 0', 'mp_timelimit 0', 'mp_startmoney 0', 'mp_freezetime 0'].every(c => g.includes(c)), 'guard: delay 1, AWP, USP/Glock, First to 10, timelimit 0, мөнгө 0, freeze 0');
 ok(g.every(c => /^[\w .:"\-]+$/.test(c)), 'guard: agent-ийн аюулгүй тэмдэгтийн шалгалтыг давна');
 ok(A.GUARD_CHECK.every(k => k in A.aimExpect({ size: 1, weapon: 'awp', rounds: 10 }).required), 'guard-ын хоёр дахь шалгалтын convar бүр required readback-д бий');
 const mapCvars = mapCmds.map(c => c.split(' ')[0]).filter(k => k !== 'game_alias');

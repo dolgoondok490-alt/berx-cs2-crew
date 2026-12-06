@@ -9,9 +9,10 @@
   const REASON = { restarted: 'Тоглолтыг дахин эхлүүлсэн', returned_to_competitive: 'Competitive руу буцсан', mode_changed: 'Горим солигдсон',
     map_changed: 'Map солигдсон', server_offline: 'Сервер унтарсан', agent_restart: 'BERX Agent дахин асаагдсан — зарим үйл явдал бүртгэгдээгүй байж болно',
     no_events: 'Серверээс мэдээлэл ирэхээ больсон', warmup: 'Warmup руу орсон', ended_before_target: 'Зорилтот оноонд хүрэлгүй дууссан' };
-  const FILTERS = [['all', 'Бүгд'], ['competitive', 'Competitive'], ['aim1v1', 'AIM 1v1'], ['aim2v2', 'AIM 2v2'], ['mine', 'Миний тоглолтууд']];
-  const WEAPON = { ak47: 'AK-47', m4a4: 'M4A4', m4a1s: 'M4A1-S', awp: 'AWP' };
-  const ui = () => (window.BerxApp.ui.matches ||= { filter: 'all', items: [], next: null, loading: false, error: null, key: null, more: false, needSteam: false });
+  // Зөвхөн нэг тоглогчийн (анхдагч: өөрийн) тоглолт. Бусдынхыг профайлаас нь (user) харна.
+  const FILTERS = [['all', 'Бүгд'], ['competitive', 'Competitive'], ['aim', 'AIM']];
+  const WEAPON = { ak47: 'AK-47', m4a4: 'M4A4', m4a1s: 'M4A1-S', awp: 'AWP', deagle: 'Deagle only' };
+  const ui = () => (window.BerxApp.ui.matches ||= { filter: 'all', user: null, who: null, items: [], next: null, loading: false, error: null, key: null, more: false, needSteam: false });
   const cache = {};   // тоглогчийн BERX статистик: `${steam}|${mode}` → { loading, data, error }
 
   const get = (p) => fetch('api/berx/' + p, { credentials: 'same-origin', cache: 'no-store' }).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || 'Алдаа'), { status: r.status }); return j; });
@@ -66,29 +67,33 @@
 
   /* ---------- жагсаалт ---------- */
   function load(reset) {
-    const u = ui(); const key = u.filter;
-    if (reset) { u.items = []; u.next = null; u.error = null; u.needSteam = false; u.loaded = null; }
+    const u = ui(); const key = u.filter + '|' + (u.user || '');
+    if (reset) { u.items = []; u.next = null; u.error = null; u.needSteam = false; u.noSteam = false; u.loaded = null; }
     u.loading = true; u.key = key;
     const q = new URLSearchParams({ limit: '15' });
-    if (key === 'mine') q.set('mine', '1'); else if (key !== 'all') q.set('mode', key);
+    if (u.filter !== 'all') q.set('mode', u.filter);
+    if (u.user) q.set('user', u.user);
     if (!reset && u.next) q.set('before', u.next);
     get('matches?' + q).then(j => {
       if (u.key !== key) return;
-      u.items = reset ? j.items : u.items.concat(j.items); u.next = j.next; u.needSteam = !!j.needSteam; u.loaded = key;
+      u.items = reset ? j.items : u.items.concat(j.items); u.next = j.next; u.needSteam = !!j.needSteam; u.noSteam = !!j.noSteam; u.who = j.user || null; u.loaded = key;
     }).catch(e => { if (u.key === key) u.error = e.status === 401 ? 'Нэвтрэх шаардлагатай.' : 'Тоглолтын түүх ачаалагдсангүй. Дахин оролдоно уу.'; })
       .finally(() => { if (u.key === key) { u.loading = false; if (location.hash === '#matches') rerender(); } });
   }
 
   function render() {
     const u = ui();
-    const head = Hero({ kicker: 'BERX ARENA ///', title: 'ТОГЛОЛТЫН', accent: 'ТҮҮХ', lead: 'BERX ARENA серверт тоглосон Competitive болон AIM тоглолтууд — серверээс шууд бүртгэгдсэн бодит дүн.' });
+    const other = u.user && u.who && !u.who.self;
+    const head = Hero({ kicker: 'BERX ARENA ///', title: other ? esc(u.who.nick).toUpperCase() : 'ТОГЛОЛТЫН', accent: other ? 'ТҮҮХ' : 'ТҮҮХ', lead: other ? `${esc(u.who.nick)}-ийн BERX ARENA серверт тоглосон тоглолтууд.` : 'Таны BERX ARENA серверт тоглосон Competitive болон AIM тоглолтууд — серверээс шууд бүртгэгдсэн бодит дүн.' })
+      + (u.user ? `<div class="mb"><button class="btn sm outline" data-action="mh-self">← Миний тоглолтын түүх</button></div>` : '');
     if (!A.isLive()) return head + '<div class="card empty-state"><div class="e">🛰️</div>Тоглолтын түүх зөвхөн BERX ARENA сервертэй холбогдсон сайтад харагдана.</div>';
     const tabs = `<div class="tabs mh-tabs" role="tablist">${FILTERS.map(([k, l]) => `<button role="tab" aria-selected="${u.filter === k}" class="${u.filter === k ? 'on' : ''}" data-action="mh-filter" data-v="${k}">${l}</button>`).join('')}</div>`;
     let body;
     if (u.error) body = `<div class="card empty-state"><div class="e">⚠️</div>${esc(u.error)}<div class="mt"><button class="btn sm outline" data-action="mh-retry">Дахин ачаалах</button></div></div>`;
+    else if (u.noSteam && !u.needSteam) body = '<div class="card empty-state"><div class="e">🔗</div>Энэ тоглогч Steam-ээ BERX бүртгэлтэй холбоогүй тул тоглолт тодорхойлогдохгүй.</div>';
     else if (u.needSteam) body = '<div class="card empty-state"><div class="e">🔗</div>Steam ID холбоогүй тул таны тоглолтыг тодорхойлох боломжгүй. Тохиргоо → Профайл хэсэгт Steam-ээ холбоно уу.</div>';
     else if (!u.items.length && u.loading) body = '<div class="card empty-state"><div class="e">⏳</div>Тоглолтын түүх ачаалж байна...</div>';
-    else if (!u.items.length) body = `<div class="card empty-state"><div class="e">🎮</div>${u.filter === 'mine' ? 'Та BERX ARENA серверт бүртгэгдсэн тоглолт хараахан тоглоогүй байна.' : 'Энэ ангилалд бүртгэгдсэн тоглолт алга.'}</div>`;
+    else if (!u.items.length) body = `<div class="card empty-state"><div class="e">🎮</div>${u.filter === 'all' ? (other ? 'Энэ тоглогч BERX ARENA серверт бүртгэгдсэн тоглолт хараахан тоглоогүй байна.' : 'Та BERX ARENA серверт бүртгэгдсэн тоглолт хараахан тоглоогүй байна.') : 'Энэ ангилалд бүртгэгдсэн тоглолт алга.'}</div>`;
     else body = `<div class="card mh-list">${CardHead('history', 'Сүүлийн тоглолтууд', `<span class="dim" style="font-size:11.5px">${u.items.length} тоглолт</span>`)}${u.items.map(row).join('')}
       ${u.next ? `<div class="mh-more"><button class="btn outline" data-action="mh-more" ${u.loading ? 'disabled' : ''}>${u.loading ? 'Ачаалж байна...' : 'Цааш үзэх'}</button></div>` : ''}</div>`;
     return head + tabs + body;
@@ -173,9 +178,12 @@
     'mh-filter'(el) { const u = ui(); if (u.filter !== el.dataset.v) { u.filter = el.dataset.v; load(true); } return true; },
     'mh-more'() { const u = ui(); if (!u.loading && u.next) load(false); return true; },
     'mh-retry'() { load(true); return true; },
+    'mh-self'() { const u = ui(); u.user = null; u.who = null; load(true); return true; },
     'mh-open'(el) { openMatch(el.dataset.id); }
   };
   // app.js mount-ийг render бүрт дуудна → зөвхөн ачаалаагүй шүүлтүүрийг нэг удаа татна
-  function mount() { const u = ui(); if (A.isLive() && !u.loading && !u.error && u.loaded !== u.filter) load(true); }
-  window.BerxPages.matches = { render, actions, mount, ui, openMatch, playerStats, MODE, mapOf, when, resultChip, score, row };
+  function mount() { const u = ui(); if (A.isLive() && !u.loading && !u.error && u.loaded !== u.filter + '|' + (u.user || '')) load(true); }
+  // Профайлаас: тухайн гишүүний тоглолтын түүх
+  function openUser(id) { const u = ui(); u.user = id === (A.me() && A.me().id) ? null : id; u.filter = 'all'; u.loaded = null; u.error = null; u.items = []; window.BerxApp.modal = null; if (location.hash === '#matches') load(true); else location.hash = '#matches'; }
+  window.BerxPages.matches = { render, actions, mount, ui, openMatch, openUser, playerStats, MODE, mapOf, when, resultChip, score, row };
 })();

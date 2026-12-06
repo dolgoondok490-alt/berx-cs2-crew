@@ -15,7 +15,7 @@
     u.loading = true; u.error = null;
     Promise.all([get('me'), get('leaderboard')]).then(([me, board]) => { u.me = me; u.board = board; u.loaded = true; notifyFrom(me); })
       .catch(e => { u.error = e.status === 401 ? 'Нэвтрэх шаардлагатай.' : 'Чансааны мэдээлэл ачаалагдсангүй. Дахин оролдоно уу.'; u.loaded = true; })
-      .finally(() => { u.loading = false; if (['#leaderboard', '#dashboard', ''].includes(location.hash)) rerender(); });
+      .finally(() => { u.loading = false; if (['#leaderboard', '#dashboard', '#stats', ''].includes(location.hash)) rerender(); });
   }
 
   /* ---------- миний карт ---------- */
@@ -143,6 +143,8 @@
 
   /* ---------- Профайлын чансааны хэсэг (ProfileModal) ---------- */
   const prof = {};
+  // Статистик хуудсанд: тоглогчийн BRP өгөгдөл (профайлын кэш, хуучирвал дахин ачаална)
+  function userData(id) { if (!prof[id] || (Date.now() - prof[id].at > 60e3 && !prof[id].loading)) profileBlock({ id }); return prof[id] && prof[id].data; }
   function profileBlock(m) {
     if (!A.isLive() || !m || !m.id) return '';
     const c = prof[m.id];
@@ -153,6 +155,7 @@
         .finally(() => {
           const App = window.BerxApp;
           if (App.modal && App.modal.includes(`data-rk-prof="${m.id}"`)) { App.modal = U.ProfileModal(m).replace('<div class="overlay"', '<div class="overlay mh-still"'); App.render(); }
+          else if (location.hash === '#stats') App.render();
         });
     }
     const x = prof[m.id], d = x.data;
@@ -164,7 +167,7 @@
       <div class="rk-prof-st"><span><b class="mono">${num(p.brp)}</b><small>BRP</small></span><span><b class="mono">${num(p.peak)}</b><small>Оргил</small></span>
         <span><b class="mono">${p.matches}</b><small>Ranked</small></span><span><b class="mono">${p.winRate === null ? '—' : p.winRate + '%'}</b><small>Win rate</small></span>
         <span><b class="mono ${last ? (last.delta >= 0 ? 'win' : 'loss') : ''}">${last ? R.fmtDelta(last.delta) : '—'}</b><small>Сүүлийн</small></span></div>
-      <div class="rk-prof-links"><a class="chip" href="#leaderboard">Чансаа ${icon('arrow')}</a><a class="chip" href="#matches">Тоглолтын түүх</a></div>
+      <div class="rk-prof-links"><a class="chip" href="#leaderboard">Чансаа ${icon('arrow')}</a><button type="button" class="chip" data-action="mh-user" data-id="${esc(m.id)}">Тоглолтын түүх</button></div>
     </div>`;
   }
 
@@ -174,5 +177,5 @@
   };
   function mount() { const u = ui(); if (A.isLive() && !u.loading && !u.loaded) load(); }
   function unmount() { ui().loaded = false; }   // дахин орох бүрт шинэчилнэ
-  window.BerxPages.ranking = { render, actions, mount, unmount, ui, load, boardCard, recentCard, checkNotify, notifyFrom, profileBlock };
+  window.BerxPages.ranking = { render, actions, mount, unmount, ui, load, boardCard, recentCard, checkNotify, notifyFrom, profileBlock, userData };
 })();

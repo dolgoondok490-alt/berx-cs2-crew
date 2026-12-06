@@ -14,11 +14,12 @@
 const fs = require('fs');
 const path = require('path');
 
-const WEAPONS = { ak47: 'weapon_ak47', m4a4: 'weapon_m4a1', m4a1s: 'weapon_m4a1_silencer', awp: 'weapon_awp' };
-const WEAPON_LABELS = { ak47: 'AK-47', m4a4: 'M4A4', m4a1s: 'M4A1-S', awp: 'AWP' };
-const WEAPON_DEF = { ak47: 7, m4a4: 16, m4a1s: 60, awp: 9 };   // WeaponPaints weapon_defindex (skin шалгалтад)
+const WEAPONS = { ak47: 'weapon_ak47', m4a4: 'weapon_m4a1', m4a1s: 'weapon_m4a1_silencer', awp: 'weapon_awp', deagle: 'weapon_deagle' };
+const PISTOLS = ['deagle'];   // Pistol-only: primary хоосон, secondary = энэ зэвсэг (CT/T хоёуланд)
+const WEAPON_LABELS = { ak47: 'AK-47', m4a4: 'M4A4', m4a1s: 'M4A1-S', awp: 'AWP', deagle: 'Deagle only' };
+const WEAPON_DEF = { ak47: 7, m4a4: 16, m4a1s: 60, awp: 9, deagle: 1 };   // WeaponPaints weapon_defindex (skin шалгалтад)
 const SIZES = [1, 2];
-const ROUNDS = [10, 13, 16, 30, 60];  // "First to N": аль нэг баг N round хожиход дуусна (mp_winlimit N; fallback mp_maxrounds 2N-1 + clinch)
+const ROUNDS = [10, 13, 16, 30, 60];  // "First to N": аль нэг баг N round хожиход дуусна (mp_maxrounds 2N-1 + clinch; draw гарвал agent өөрөө дуусгана)
 const PHASES = ['idle', 'requested', 'downloading', 'loading', 'configuring', 'ready', 'error'];
 const ID_RE = /^[a-z0-9_]{2,32}$/, WSID_RE = /^\d{6,12}$/, MAPNAME_RE = /^[a-z0-9_]{2,40}$/;
 
@@ -51,7 +52,7 @@ function loadCatalog(file = path.join(__dirname, 'workshop-maps.json')) {
 function aimSettings(input = {}, entry = null) {
   const size = Number(input.size), rounds = Number(input.rounds), weapon = String(input.weapon || '');
   if (!SIZES.includes(size) || (entry && !entry.teamSizes.includes(size))) throw new Error('Багийн хэмжээ 1v1 эсвэл 2v2 байх ёстой');
-  if (!WEAPONS[weapon]) throw new Error('Зэвсэг AK-47, M4A4, M4A1-S, AWP-ийн нэг байх ёстой');
+  if (!WEAPONS[weapon]) throw new Error('Зэвсэг AK-47, M4A4, M4A1-S, AWP, Deagle only-ийн нэг байх ёстой');
   if (!ROUNDS.includes(rounds)) throw new Error('First to ' + ROUNDS.join(', ') + '-ийн нэг байх ёстой');
   return { size, weapon, rounds };
 }
@@ -75,20 +76,21 @@ const SNAPSHOT_CVARS = Object.keys(RESTORE_DEFAULTS);
 const q = (v) => (v === '' ? '""' : v);
 
 // Map ачаалагдсаны ДАРАА (MatchZy sleep.cfg / gamemode cfg-ийн дараа) хэрэгжүүлнэ.
-//  • First to N: mp_winlimit N — тэнцээ (draw) round байсан ч яг N хожилтоор дуусна; mp_maxrounds-ыг хязгаар болохооргүй том (4N-1).
-//    Сервер mp_winlimit-ийг хүлээж авахгүй бол (readback) fallback: mp_maxrounds 2N-1 + mp_match_can_clinch 1.
+//  • First to N: CS2 mp_winlimit-ээр тоглолт ДУУСГАДАГГҮЙ (серверт шалгасан: First to 30 → 60+ round үргэлжилсэн).
+//    Тиймээс mp_maxrounds 2N-1 + mp_match_can_clinch 1 (clinch босго = N). Draw round бүрт M-ийг 1-ээр нэмнэ (aimMaxRounds)
+//    — эрт дуусахгүйн тулд; тэр үед clinch босго N-ээс дээш гардаг тул N-д хүрэхэд agent тоглолтыг өөрөө дуусгана.
 //  • Overtime/тал солих байхгүй. Round бүр: шинэ зэвсэг + бүтэн сум (mp_equipment_reset_rounds 1), HP 100, kevlar+helmet.
 function aimConfig(s, opts = {}) {
-  const w = WEAPONS[s.weapon], N = s.rounds, winlimit = opts.winlimit !== false;
+  const N = s.rounds, M = aimMaxRounds(N, opts.draws), L = loadout(s.weapon);
   return [
     'sv_cheats 0', 'bot_kick', 'bot_quota 0', 'mp_autoteambalance 0', 'mp_limitteams 0',
     'mp_freezetime 0', 'mp_team_intro_time 0', 'mp_warmup_end',
-    ...(winlimit ? [`mp_winlimit ${N}`, `mp_maxrounds ${4 * N - 1}`] : ['mp_winlimit 0', `mp_maxrounds ${2 * N - 1}`]),
+    'mp_winlimit 0', `mp_maxrounds ${M}`,
     'mp_match_can_clinch 1', 'mp_overtime_enable 0', 'mp_halftime 0',
     'mp_roundtime 2', 'mp_roundtime_defuse 2', 'mp_roundtime_hostage 2', 'mp_round_restart_delay 1',
     'mp_startmoney 0', 'mp_maxmoney 0', 'mp_afterroundmoney 0', 'mp_buytime 0', 'mp_buy_anywhere 0',
     'mp_free_armor 2', 'mp_death_drop_gun 0', 'mp_death_drop_grenade 0', 'mp_death_drop_defuser 0', 'mp_give_player_c4 0',
-    `mp_ct_default_primary ${w}`, `mp_t_default_primary ${w}`, 'mp_ct_default_secondary weapon_usp_silencer', 'mp_t_default_secondary weapon_glock',
+    `mp_ct_default_primary ${q(L.primary)}`, `mp_t_default_primary ${q(L.primary)}`, `mp_ct_default_secondary ${L.ct2}`, `mp_t_default_secondary ${L.t2}`,
     'mp_ct_default_grenades ""', 'mp_t_default_grenades ""', 'mp_weapons_allow_map_placed 0', 'mp_equipment_reset_rounds 1',
     'mp_respawn_on_death_ct 0', 'mp_respawn_on_death_t 0', 'sv_infinite_ammo 0', 'mp_timelimit 0',
     'mp_match_end_restart 1', 'mp_match_restart_delay 30',   // дуусахад ӨӨР map руу шилжихгүй; 30с үр дүн харуулаад ижил тохиргоогоор дахин эхэлнэ
@@ -96,13 +98,20 @@ function aimConfig(s, opts = {}) {
   ];
 }
 // Readback: required — заавал таарах (таарахгүй бол "Бэлэн" болохгүй); optional — сервер дэмжихгүй бол анхааруулга/fallback
-const aimExpect = (s, opts = {}) => ({
+const aimExpect = (s, opts = {}) => { const L = loadout(s.weapon); return {
   required: { mp_freezetime: '0', mp_round_restart_delay: '1', mp_autoteambalance: '0', mp_limitteams: '0', bot_quota: '0', mp_buytime: '0',
-    mp_ct_default_primary: WEAPONS[s.weapon], mp_t_default_primary: WEAPONS[s.weapon], mp_halftime: '0', mp_overtime_enable: '0',
-    mp_ct_default_secondary: 'weapon_usp_silencer', mp_t_default_secondary: 'weapon_glock', sv_cheats: '0', mp_timelimit: '0',
-    mp_maxrounds: String(opts.winlimit === false ? 2 * s.rounds - 1 : 4 * s.rounds - 1) },
-  optional: { ...(opts.winlimit === false ? {} : { mp_winlimit: String(s.rounds) }), mp_equipment_reset_rounds: '1' }
-});
+    mp_ct_default_primary: L.primary, mp_t_default_primary: L.primary, mp_halftime: '0', mp_overtime_enable: '0',
+    mp_ct_default_secondary: L.ct2, mp_t_default_secondary: L.t2, sv_cheats: '0', mp_timelimit: '0',
+    mp_maxrounds: String(aimMaxRounds(s.rounds, opts.draws)) },
+  optional: { mp_equipment_reset_rounds: '1' }
+}; };
+// First to N-ийн mp_maxrounds: 2N-1 (+ draw round бүрт 1 — тэнцээ round нийт тоонд орж эрт дуусгахгүйн тулд)
+function aimMaxRounds(N, draws = 0) { return 2 * N - 1 + Math.max(0, Math.min(60, Number(draws) || 0)); }
+// Зэвсгийн loadout: Deagle only → primary хоосон, CT/T хоёуланд Deagle
+function loadout(weapon) {
+  if (PISTOLS.includes(weapon)) return { primary: '', ct2: WEAPONS[weapon], t2: WEAPONS[weapon] };
+  return { primary: WEAPONS[weapon], ct2: 'weapon_usp_silencer', t2: 'weapon_glock' };
+}
 
 // Map-ын өөрийн тохиргооноос хамгаалах (round guard): Workshop map logic_auto → point_servercommand-оор
 // map ачаалах, mp_restartgame болон (CS2 entity-г round бүр дахин үүсгэдэг тул) round бүрийн эхэнд
@@ -125,6 +134,8 @@ function parseLogLine(line) {
   const t = String(line || '');
   let m = t.match(/Team "(CT|TERRORIST)" triggered "([^"]+)" \(CT "(\d+)"\) \(T "(\d+)"\)/);
   if (m) return { type: 'round', winner: m[1] === 'CT' ? 'CT' : 'T', ct: +m[3], t: +m[4] };
+  m = t.match(/triggered "SFUI_Notice_Round_Draw"(?: \(CT "(\d+)"\) \(T "(\d+)"\))?/);
+  if (m) return { type: 'round', winner: null, draw: true, ct: m[1] === undefined ? null : +m[1], t: m[2] === undefined ? null : +m[2] };
   m = t.match(/Game Over:.*?score (\d+):(\d+)/);
   if (m || /Game Over:/.test(t)) return { type: 'gameover', a: m ? +m[1] : null, b: m ? +m[2] : null };
   if (/World triggered "(Match_Start|Game_Commencing)"/.test(t)) return { type: 'restart' };
@@ -249,6 +260,6 @@ function workshopCommandError(out) {
 
 module.exports = {
   WEAPONS, WEAPON_LABELS, WEAPON_DEF, SIZES, ROUNDS, PHASES, SNAPSHOT_CVARS, RESTORE_DEFAULTS, DOWNLOAD_TIMEOUT_MS, LOAD_TIMEOUT_MS,
-  validateCatalog, loadCatalog, aimSettings, aimConfig, aimExpect, aimGuard, GUARD_CHECK, parseCvar, readSnapshot, restoreCommands, parseLogLine, resultOf,
+  validateCatalog, loadCatalog, aimSettings, aimConfig, aimExpect, aimGuard, aimMaxRounds, loadout, PISTOLS, GUARD_CHECK, parseCvar, readSnapshot, restoreCommands, parseLogLine, resultOf,
   readMatchzyAutostart, workshopDirs, workshopFiles, isOnMap, nextPhase, workshopCommandError
 };

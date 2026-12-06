@@ -197,7 +197,7 @@ await D.waitForSelector('.rk-prof .rk-prof-st', { timeout: 8000 });
 txt = await D.$eval('.rk-prof', e => e.textContent.replace(/\s+/g, ' '));
 const kc = await (await fetch(B + '/berx/ranking/users/' + K.id, { headers: { cookie: A.c } })).json();
 ok(txt.includes(kc.player.brp.toLocaleString('en-US')) && txt.includes(kc.player.rankName) && /Оргил/.test(txt) && /Ranked/.test(txt) && /Win rate/.test(txt) && /Сүүлийн/.test(txt), 'профайл: зэрэглэл, BRP, оргил, ranked тоо, win rate, сүүлийн өөрчлөлт');
-ok(!!(await D.$('.rk-prof a[href="#leaderboard"]')) && !!(await D.$('.rk-prof a[href="#matches"]')) && !(await D.$('.modal [data-action="invite-member"]')), 'профайл: чансаа / тоглолтын түүх холбоос, "Тоглолтод урих" алга');
+ok(!!(await D.$('.rk-prof a[href="#leaderboard"]')) && !!(await D.$('.rk-prof [data-action="mh-user"]')) && !(await D.$('.modal [data-action="invite-member"]')), 'профайл: чансаа / тоглолтын түүх холбоос, "Тоглолтод урих" алга');
 if (SHOTS) await D.screenshot({ path: SHOTS + '/r4-desktop-profile.png' });
 await D.click('.modal .x'); await D.waitForTimeout(150);
 
@@ -262,7 +262,23 @@ await M.goto(ORIGIN + '/#admin'); await M.waitForSelector('[data-action="admin-t
 ok(await M.evaluate(() => document.documentElement.scrollWidth <= 390), 'mobile admin чансаа: хэвтээ scroll алга');
 if (SHOTS) await M.screenshot({ path: SHOTS + '/r12-mobile-admin-ranking.png', fullPage: true });
 
-for (const route of ['dashboard', 'stats', 'leaderboard', 'server', 'matches', 'admin']) { await D.goto(ORIGIN + '/#' + route); await D.waitForTimeout(600); ok((await D.$eval('.page', e => e.dataset.page)) === route, 'хуудас render: ' + route); }
+console.log('\n== Статистик (BRP гол) / Highlight');
+await D.goto(ORIGIN + '/#stats'); await D.waitForSelector('.lb-mini'); 
+await D.waitForFunction(() => document.querySelectorAll('.lb-mini .r').length > 0, null, { timeout: 10000 });
+const board = await (await fetch(B + '/berx/ranking/leaderboard', { headers: { cookie: A.c } })).json();
+const lbm = await D.$$eval('.lb-mini .r', e => e.map(x => x.textContent.replace(/\s+/g, ' ')));
+ok(!!(await D.$('[data-action="stats-lb"][data-v="brp"].on')) && lbm.length === board.ranked.length && lbm[0].includes(board.ranked[0].nick) && lbm[0].includes(board.ranked[0].brp.toLocaleString('en-US')), 'Статистик: crew leaderboard анхдагч BRP (' + lbm.length + ')');
+ok(!!(await D.$('[data-action="stats-tab"][data-v="berx"].on')) && (await D.$$eval('[data-action="stats-tab"]', e => e.map(x => x.dataset.v)))[0] === 'berx', 'Статистик: «BRP · BERX» таб эхэнд, анхдагч');
+await D.waitForFunction((b) => /BRP/.test((document.querySelector('.prof-card') || {}).textContent || '') && ((document.querySelector('.prof-card') || {}).textContent || '').includes(b), me.player.brp.toLocaleString('en-US'), { timeout: 10000 });
+ok(true, 'профайл картын эхний KPI: BRP ' + me.player.brp);
+await D.click('[data-action="stats-lb"][data-v="premier"]'); ok(!!(await D.$('[data-action="stats-lb"][data-v="premier"].on')), 'Premier-ийг сонгож харна');
+if (SHOTS) { await D.click('[data-action="stats-lb"][data-v="brp"]'); await D.waitForTimeout(200); await D.screenshot({ path: SHOTS + '/r14-desktop-stats-brp.png' }); }
+const navLast = await D.$$eval('.sidebar .nav a', e => e.map(a => a.getAttribute('href')).pop());
+ok(navLast === '#highlight', 'Highlight цэсний хамгийн доор');
+await D.click('.sidebar a[href="#highlight"]'); await D.waitForSelector('.hl-soon');
+ok(await D.$eval('.page', e => /ТУН УДАХГҮЙ/.test(e.textContent)), 'Highlight → «Тун удахгүй»');
+if (SHOTS) await D.screenshot({ path: SHOTS + '/r15-desktop-highlight.png' });
+for (const route of ['dashboard', 'stats', 'leaderboard', 'server', 'matches', 'admin', 'highlight']) { await D.goto(ORIGIN + '/#' + route); await D.waitForTimeout(600); ok((await D.$eval('.page', e => e.dataset.page)) === route, 'хуудас render: ' + route); }
 for (const old of ['ranking', 'invite', 'awards']) { await D.goto(ORIGIN + '/#' + old); await D.waitForTimeout(500); ok((await D.$eval('.page', e => e.dataset.page)) === 'dashboard', `хуучин #${old} холбоос → Нүүр`); }
 ok(errors.length === 0, 'console/page алдаа алга' + (errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''));
 console.log(`\n${pass} passed, ${fail} failed`);
