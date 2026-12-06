@@ -53,7 +53,7 @@ ok(!('commands' in s), 'admin биш хэрэглэгч командын түү�
 ok(s.catalog && s.catalog.workshop.some(m => m.id === 'aim_map1v1cfg' && m.workshopId === '3418431100') && s.catalog.competitive.length === 7, 'catalog: 7 competitive + aim_map1v1cfg (Workshop 3418431100)');
 ok(s.arena === null, 'agent-гүй үед Workshop/AIM төлөв харуулахгүй');
 for (const [h, exp] of [[{}, 401], [{ Authorization: 'Bearer wrong' }, 401], [{ Authorization: 'Bearer ' + SECRET.slice(0, -1) + 'z' }, 401]]) ok((await fetch(B + '/server/agent/poll', { headers: h })).status === exp, 'agent poll буруу нууц → ' + exp);
-for (const [t, p] of [['server.cmd', { type: 'changemap', args: { map: 'nuke' } }], ['server.cmd', { type: 'aim_start', args: { map: 'aim_map1v1cfg', size: 1, weapon: 'ak47', rounds: 10 } }], ['server.shuffle', {}], ['server.move', { userId: K.id, team: 'CT' }]]) {
+for (const [t, p] of [['server.cmd', { type: 'changemap', args: { map: 'nuke' } }], ['server.cmd', { type: 'aim_start', args: { map: 'aim_map1v1cfg', size: 1, weapon: 'ak47', rounds: 10 } }], ['series.setup', { format: 'bo5' }], ['server.move', { userId: K.id, team: 'CT' }]]) {
   const r = await act(K, t, p); ok(r.s >= 400, `admin биш ${t}${p.type ? ' ' + p.type : ''} → ${r.s} (${r.j.error})`);
 }
 ok((await act(N, 'server.join', { team: 'CT' })).s >= 400, 'Steam ID-гүй CT-д орохгүй');

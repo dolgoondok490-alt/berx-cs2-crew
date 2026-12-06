@@ -46,7 +46,7 @@ ok(noSecret(sysTxt) && !/a@berx\.mn/.test(sysTxt), 'admin хариунд ч ну
 
 /* ---------- 3. Серверийн удирдлагын үйлдэл: энгийн хэрэглэгч → 403 ---------- */
 console.log('\n== admin actions');
-for (const [t, p] of [['server.cmd', { type: 'changemap', args: { map: 'nuke' } }], ['server.cmd', { type: 'freezetime', args: { value: 5 } }], ['server.shuffle', {}], ['server.move', { userId: K.id, team: 'CT' }],
+for (const [t, p] of [['server.cmd', { type: 'changemap', args: { map: 'nuke' } }], ['server.cmd', { type: 'freezetime', args: { value: 5 } }], ['series.setup', { format: 'bo5' }], ['server.move', { userId: K.id, team: 'CT' }],
   ['admin.toggle', { userId: A.id }], ['admin.remove', { userId: A.id }]]) {
   r = await act(K, t, p); ok(r.status === 403, `энгийн хэрэглэгч ${t}${p.type ? ' ' + p.type : ''} → 403`);
 }

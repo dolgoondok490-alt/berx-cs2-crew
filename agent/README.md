@@ -192,3 +192,12 @@ CS2_DIR=C:\cs2-server
 * **AIM First to N**: CS2 `mp_winlimit`-ээр тоглолт дуусгадаггүй (серверт: First to 30 → 60+ round). Одоо `mp_maxrounds 2N-1` + `mp_match_can_clinch 1` (босго = N). Draw round бүрт maxrounds +1 (эрт дуусахгүй); тэр үед N-д хүрмэгц agent чатад зарлаад warmup руу оруулж дуусгана.
 * **Deagle only** зэвсэг: primary хоосон, CT/T хоёуланд `weapon_deagle`. DB: `supabase/010_deagle.sql` (aim_weapon CHECK-д `deagle`).
 * Өөрчлөгдсөн файл: `berx-agent.js`, `arena-modes.js`. Шинэчлэх: `windows\update-agent-1.5.5.ps1`.
+
+## v1.6.0 — BERX TOURNAMENT (BO1 / BO3 / BO5 цуврал)
+* Шинэ файл `series-runner.js`. Сайт дээр баг хуваагдаж, ахлагчид map veto хийсний дараа admin «Серверт ачаалах» → agent map бүрийг MatchZy match config-оор (`berx_series.json`, num_maps 1) ачаална.
+* Зөвхөн хоёр багийн (болон spectator) SteamID64 config-д → MatchZy бусдыг серверт оруулахгүй. Хоцорсон багийн гишүүн араас нь орж болно.
+* Тал: 1-р map ба decider = knife round; дундах map-д баг өмнөх map-ын эхэлсэн талаа солино (going_live-ийн дараах эхний round-оос тодорхойлно).
+* map_result бүрт дүнг сайт руу (heartbeat `series`) илгээж, `SERIES_NEXT_MAP_MS` (15с)-ийн дараа дараагийн map-ыг автоматаар ачаална. BO1: 1, BO3: 2, BO5: 3 хожил → чатад зарлаад `SERIES_END_KICK_MS` (20с)-ийн дараа тоглогчдыг серверээс гаргана.
+* Voice: warmup = бүгд бие биенээ сонсоно (`sv_alltalk 1` ...), going_live / round_start = зөвхөн багийнхан.
+* Map бүр тоглолтын түүхэд өмнөх шигээ (BRP-тэй) бичигдэнэ; цувралын түүх `berx_series` (DB: `supabase/011_series.sql`).
+* Төлөв `.berx-series-state.json` (agent restart-д тэсвэртэй). Шинэчлэх: `windows\update-agent-1.6.0.ps1`.

@@ -70,7 +70,7 @@ const agent = run([path.join(ROOT, 'agent/berx-agent.js')], agentEnv, agentLog);
 ok((await act(A, 'ranking.settings', { enabled: true, competitive: true, aim: true, rules: { min_duration_aim_s: 0 }, reason: 'guard e2e simulation' })).s === 200, 'чансаа + Ranked AIM flag (зөвхөн тестийн DB)');
 let st = await until(async () => { const x = await srv(A); return x.online && x.ranked && x.ranked.guard && x.ranked.guard.ok ? x : null; }, 25000);
 ok(st && st.ranked.agentOk && st.ranked.aim.ok, 'agent 1.5.1 online, Guard баталгаажсан (status)');
-ok(/BERX Agent v1\.5\.[1-9]/.test(fs.readFileSync(agentLog, 'utf8')), 'agent хувилбар 1.5.x (≥1.5.1)');
+ok(/BERX Agent v1\.(5\.[1-9]|[6-9]\.\d)/.test(fs.readFileSync(agentLog, 'utf8')), 'agent хувилбар ≥1.5.1');
 ok(/echo BERX_RCON_END_\d+/.test(rconCmds()), 'Guard уншилт echo маркертай (хариуны төгсгөл найдвартай)');
 await players([{ userid: 2, name: 'DOK', steamid64: S(1), team: 3 }, { userid: 3, name: 'Kaze', steamid64: S(2), team: 2 }]);
 

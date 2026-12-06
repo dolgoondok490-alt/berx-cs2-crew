@@ -23,7 +23,7 @@ const cv = {
   mp_buy_anywhere: '0', mp_free_armor: '0', mp_death_drop_gun: '1', mp_death_drop_grenade: '2', mp_death_drop_defuser: '1', mp_give_player_c4: '1',
   mp_ct_default_primary: '', mp_t_default_primary: '', mp_ct_default_secondary: 'weapon_hkp2000', mp_t_default_secondary: 'weapon_glock',
   mp_ct_default_grenades: '', mp_t_default_grenades: '', mp_weapons_allow_map_placed: '0', mp_match_end_restart: '0', mp_match_restart_delay: '15',
-  mp_respawn_on_death_ct: '0', mp_respawn_on_death_t: '0', sv_infinite_ammo: '0', mp_friendlyfire: '0', mp_warmup_pausetimer: '0',
+  mp_respawn_on_death_ct: '0', mp_respawn_on_death_t: '0', sv_infinite_ammo: '0', mp_friendlyfire: '0', mp_warmup_pausetimer: '0', sv_alltalk: '0', sv_talk_enemy_living: '0',
   mp_winlimit: '0', mp_equipment_reset_rounds: '0',
   mp_timelimit: '0', bot_dont_shoot: '0', sv_disable_immunity_alpha: '0', mp_respawn_immunitytime: '4', mp_warmup_online_enabled: '1', mp_logdetail: '0'
 };
@@ -135,6 +135,11 @@ function run(body) {
   if (w[0] === 'matchzy_remote_log_header_value' && w[1]) { (S.mz ||= {}).value = c.match(/"([^"]+)"/)[1]; return ''; }
   if (w[0] === 'matchzy_autostart_mode') { if (w[1] !== undefined) S.autostart = +w[1]; return ''; }
   if (c === 'css_restart') { S.restarts++; return ''; }
+  // MatchZy: match config (csgo хавтсаас) → map ачаална (бодит MatchZy шиг maplist[0] руу шилжинэ)
+  if (w[0] === 'matchzy_loadmatch' && w[1]) {
+    let cfg; try { cfg = JSON.parse(fs.readFileSync(path.join(cs2Dir, 'game', 'csgo', w[1]), 'utf8')); } catch (e) { return `[MatchZy] Could not load ${w[1]}`; }
+    (S.loadmatch ||= []).push(cfg); if (cfg.maplist && cfg.maplist[0] && cfg.maplist[0] !== S.map) loadMap(cfg.maplist[0]); return '';
+  }
   if (w[0] === 'echo') return c.slice(5);
   if (/^css_berx_guard_(status|on|off)$/.test(c)) {
     if (!S.guard.installed) return `Unknown command '${c}'!`;
@@ -227,6 +232,6 @@ http.createServer(async (req, res) => {
   if (u.pathname === '/exec-sleep') { Object.assign(cv, { mp_maxrounds: '24', mp_freezetime: '15', mp_ct_default_primary: '', mp_t_default_primary: '' }); log('#MATCHZY sleep.cfg (manual)'); }
   res.writeHead(200, { 'content-type': 'application/json' });
   res.end(JSON.stringify({ map: S.map, autostart: S.autostart, busy: Date.now() < S.busyUntil, cv, sleepAt: S.sleepAt, restarts: S.restarts, configLog: S.configLog.slice(-200), players: S.players, kicked: S.kicked || [],
-    logOn: S.logOn, logHttp: S.logHttp, score: S.score, played: S.played, over: S.over, gameOvers: S.gameOvers, warmups: S.warmups || 0, says: S.says || [], paused: !!S.paused, pauseCmds: S.pauseCmds || [],
+    logOn: S.logOn, logHttp: S.logHttp, score: S.score, played: S.played, over: S.over, gameOvers: S.gameOvers, loadmatch: S.loadmatch || [], alltalk: cv.sv_alltalk, warmups: S.warmups || 0, says: S.says || [], paused: !!S.paused, pauseCmds: S.pauseCmds || [],
     mapCmds: S.mapCmds, spawns: S.spawns.slice(-60), roundEnds: S.roundEnds.slice(-60), cheatsWindows: S.cheatsWindows.slice(-200), cheatsOnAt: S.cheatsOnAt, guard: S.guard, rconConnections: S.rconConnections }));
 }).listen(+ctlPort, '127.0.0.1');

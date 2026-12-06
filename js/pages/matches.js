@@ -58,7 +58,7 @@
     const mp = mapOf(m);
     return `<button class="mh-row" data-action="mh-open" data-id="${esc(m.id)}" aria-label="${esc(mp.name)} тоглолтын дэлгэрэнгүй">
       <span class="mh-thumb" style="${mp.img ? `--img:url('${esc(mp.img)}')` : ''}"></span>
-      <span class="mh-main"><b>${esc(mp.name)}</b><span class="mh-sub">${typeChip(m)}<span class="mh-mode ${esc(m.mode)}">${MODE[m.mode] || esc(m.mode)}</span>${m.aim_weapon ? `<span class="dim">${WEAPON[m.aim_weapon] || ''} · first to ${m.target_rounds}</span>` : ''}</span></span>
+      <span class="mh-main"><b>${esc(mp.name)}</b><span class="mh-sub">${typeChip(m)}<span class="mh-mode ${esc(m.mode)}">${MODE[m.mode] || esc(m.mode)}</span>${m.series ? `<span class="mh-ser">${esc(String(m.series.format).toUpperCase())} · Map ${m.series.mapNo}</span>` : ''}${m.aim_weapon ? `<span class="dim">${WEAPON[m.aim_weapon] || ''} · first to ${m.target_rounds}</span>` : ''}</span></span>
       ${score(m)}
       <span class="mh-meta"><span>${when(m.started_at)}</span><span class="dim">${dur(m.duration_s)} · ${m.player_count} тоглогч</span></span>
       <span class="mh-endc">${resultChip(m)}${brpChip(m)}</span>
@@ -76,7 +76,7 @@
     if (!reset && u.next) q.set('before', u.next);
     get('matches?' + q).then(j => {
       if (u.key !== key) return;
-      u.items = reset ? j.items : u.items.concat(j.items); u.next = j.next; u.needSteam = !!j.needSteam; u.noSteam = !!j.noSteam; u.who = j.user || null; u.loaded = key;
+      u.items = reset ? j.items : u.items.concat(j.items); if (reset) u.series = j.series || []; u.next = j.next; u.needSteam = !!j.needSteam; u.noSteam = !!j.noSteam; u.who = j.user || null; u.loaded = key;
     }).catch(e => { if (u.key === key) u.error = e.status === 401 ? 'Нэвтрэх шаардлагатай.' : 'Тоглолтын түүх ачаалагдсангүй. Дахин оролдоно уу.'; })
       .finally(() => { if (u.key === key) { u.loading = false; if (location.hash === '#matches') rerender(); } });
   }
@@ -94,9 +94,29 @@
     else if (u.needSteam) body = '<div class="card empty-state"><div class="e">🔗</div>Steam ID холбоогүй тул таны тоглолтыг тодорхойлох боломжгүй. Тохиргоо → Профайл хэсэгт Steam-ээ холбоно уу.</div>';
     else if (!u.items.length && u.loading) body = '<div class="card empty-state"><div class="e">⏳</div>Тоглолтын түүх ачаалж байна...</div>';
     else if (!u.items.length) body = `<div class="card empty-state"><div class="e">🎮</div>${u.filter === 'all' ? (other ? 'Энэ тоглогч BERX ARENA серверт бүртгэгдсэн тоглолт хараахан тоглоогүй байна.' : 'Та BERX ARENA серверт бүртгэгдсэн тоглолт хараахан тоглоогүй байна.') : 'Энэ ангилалд бүртгэгдсэн тоглолт алга.'}</div>`;
-    else body = `<div class="card mh-list">${CardHead('history', 'Сүүлийн тоглолтууд', `<span class="dim" style="font-size:11.5px">${u.items.length} тоглолт</span>`)}${u.items.map(row).join('')}
+    else body = seriesCard(u) + `<div class="card mh-list">${CardHead('history', 'Сүүлийн тоглолтууд', `<span class="dim" style="font-size:11.5px">${u.items.length} тоглолт</span>`)}${u.items.map(row).join('')}
       ${u.next ? `<div class="mh-more"><button class="btn outline" data-action="mh-more" ${u.loading ? 'disabled' : ''}>${u.loading ? 'Ачаалж байна...' : 'Цааш үзэх'}</button></div>` : ''}</div>`;
     return head + tabs + body;
+  }
+
+  /* ---------- BERX TOURNAMENT цуврал (011) ---------- */
+  function seriesCard(u) {
+    const list = (u.series || []); if (!list.length || u.filter !== 'all') return '';
+    const nm = (x, k) => esc(k === 'team1' ? x.team1 : x.team2);
+    return `<div class="card mh-series mb">${CardHead('trophy', 'BERX TOURNAMENT', `<span class="dim" style="font-size:11.5px">${list.length} цуврал</span>`)}
+      ${list.map(x => {
+        const ws = x.winner ? (x.winner === 'team1' ? `${x.score1}-${x.score2}` : `${x.score2}-${x.score1}`) : '';
+        return `<div class="mh-srow">
+          <div class="mh-shead"><span class="chip accent">${esc(String(x.format).toUpperCase())}</span>
+            <b>${x.winner ? `${nm(x, x.winner)} WIN ${ws}` : `${nm(x, 'team1')} vs ${nm(x, 'team2')}`}</b>
+            <span class="dim">${nm(x, 'team1')} vs ${nm(x, 'team2')} · ${when(x.finishedAt)}</span>
+            ${x.won === null ? '' : `<span class="mh-res ${x.won ? 'win' : 'loss'}">${x.won ? 'Хожсон' : 'Хожигдсон'}</span>`}</div>
+          <div class="mh-smaps">${x.maps.map(m => `<${m.matchId ? `button data-action="mh-open" data-id="${esc(m.matchId)}"` : 'span'} class="mh-smap">
+            <span class="dim">MAP ${m.idx + 1}</span> <b>${esc(mapOf({ map: 'de_' + m.map }).name || m.map)}</b>
+            ${m.winner ? `<span class="${m.winner === x.myTeam ? 'win' : 'loss'}">${nm(x, m.winner)} WIN ${m.winner === 'team1' ? m.score1 : m.score2}-${m.winner === 'team1' ? m.score2 : m.score1}</span>` : '<span class="dim">тоглогдоогүй</span>'}
+          </${m.matchId ? 'button' : 'span'}>`).join('')}</div>
+        </div>`;
+      }).join('')}</div>`;
   }
 
   /* ---------- дэлгэрэнгүй (modal) ---------- */

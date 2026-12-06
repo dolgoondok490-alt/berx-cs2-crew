@@ -99,18 +99,15 @@
     </div>`;
   }
 
-  function mapsCard(d) {
-    const u = ui(), aim = d.arena && d.arena.aim;
-    const tab = u.tab || (aim ? 'aim' : 'competitive');
-    const aimCount = wsList(d).filter(m => m.category === 'aim').length;
-    return `<div class="card">
-      <div class="srv-tabs" role="tablist">
-        <button role="tab" class="${tab === 'competitive' ? 'on' : ''}" aria-selected="${tab === 'competitive'}" data-action="srv-tab" data-tab="competitive">COMPETITIVE <span class="dim">${(d.maps || A.LAN_MAPS).length}</span></button>
-        <button role="tab" class="${tab === 'aim' ? 'on' : ''}" aria-selected="${tab === 'aim'}" data-action="srv-tab" data-tab="aim">AIM / 1V1 <span class="dim">${aimCount}</span>${aim ? '<i class="srv-tab-live">●</i>' : ''}</button>
-      </div>
-      ${tab === 'aim' ? aimSection(d) : mapVote(d)}
+  // Том табууд: BERX TOURNAMENT (5v5 цуврал) · AIM MAP (1v1/2v2 нэг цонх)
+  function modeTabs(d) {
+    const aim = d.arena && d.arena.aim, tab = curTab(d);
+    return `<div class="srv-tabs srv-tabs-big" role="tablist">
+      <button role="tab" class="${tab === 'competitive' ? 'on' : ''}" aria-selected="${tab === 'competitive'}" data-action="srv-tab" data-tab="competitive">${icon('trophy')} BERX TOURNAMENT${d.series && d.series.status === 'live' ? '<i class="srv-tab-live">●</i>' : ''}</button>
+      <button role="tab" class="${tab === 'aim' ? 'on' : ''}" aria-selected="${tab === 'aim'}" data-action="srv-tab" data-tab="aim">${icon('target')} AIM MAP${aim ? '<i class="srv-tab-live">●</i>' : ''}</button>
     </div>`;
   }
+  const curTab = (d) => ui().tab || (d.arena && d.arena.aim ? 'aim' : 'competitive');
 
   function aimSection(d) {
     const me = A.me(), admin = me && me.admin, online = d.online, ar = d.arena || null, aim = ar && ar.aim;
@@ -173,64 +170,114 @@
       </div>` : `<div class="dim" style="font-size:12.5px;margin-top:10px">${aim ? 'AIM тоглолт явагдаж байна — серверт холбогдоод тоглоорой.' : 'AIM горимыг admin эхлүүлнэ.'}</div>`}`;
   }
 
-  function mapVote(d) {
-    const me = A.me(), online = d.online;
-    const total = Object.values(d.votes || {}).reduce((a, b) => a + b, 0);
-    const cur = d.server && d.server.map ? mapIdOf(d.server.map) : null;
-    const avail = (d.server && d.server.mapsAvailable) || {};
-    const aim = d.arena && d.arena.aim;
-    return `
-      <div class="row between" style="margin:2px 0 10px"><span class="muted" style="font-size:12px">Map-д санал өгөх${aim ? ' · <span class="accent">AIM идэвхтэй — «Серверт тавих» нь AIM-ийг дуусгаж өмнөх тохиргоог сэргээнэ</span>' : ''}</span><span class="muted" style="font-size:12px">${total} санал</span></div>
-      <div class="srv-maps">${(d.maps || A.LAN_MAPS).map(id => {
-        const m = A.mapInfo(id), n = (d.votes || {})[id] || 0, mine = d.myVote === id, pct = total ? Math.round(n / total * 100) : 0;
-        const missing = avail[id] === false;   // agent шалгаад серверт олдоогүй
-        return `<div class="srv-map ${mine ? 'mine' : ''} ${cur === id ? 'current' : ''} ${missing ? 'missing' : ''}">
-          <button class="srv-map-pic" data-action="srv-vote" data-map="${id}" aria-pressed="${mine}" style="${m.img ? `--img:url(${m.img})` : ''}">
-            ${cur === id ? '<span class="srv-now">● ОДОО</span>' : ''}${missing ? '<span class="srv-missing" title="CS2 серверт энэ map суугаагүй байна (SteamCMD-ээр CS2-оо шинэчилнэ үү)">Серверт алга</span>' : ''}<span class="nm">${esc(m.name)}</span></button>
-          <div class="srv-vote-bar"><i style="width:${pct}%"></i></div>
-          <div class="row between" style="font-size:12px;margin-top:4px"><span class="${mine ? 'accent' : 'muted'}">${mine ? '✓ Таны санал' : 'Санал өгөх'}</span><b>${n}</b></div>
-          ${me && me.admin ? `<button class="btn sm outline block" style="margin-top:6px" data-action="srv-cmd" data-type="changemap" data-arg-map="${id}" ${online && !missing ? '' : 'disabled'} ${missing ? 'title="Серверт суугаагүй"' : ''}>Серверт тавих</button>` : ''}
-        </div>`;
-      }).join('')}</div>`;
+  /* ---------- BERX TOURNAMENT: цуврал, veto, map-ууд ---------- */
+  const FMT = { bo1: 'BO1', bo3: 'BO3', bo5: 'BO5' };
+  const STEP = [['setup', 'Баг бүрдүүлэх'], ['veto', 'Map veto'], ['ready', 'Серверт ачаалах'], ['live', 'Тоглолт'], ['finished', 'Дууссан']];
+  const sideTxt = (m) => m.side === 'knife' ? 'Knife round → тал сонгоно' : 'Өмнөх map-ын эхлэх талаа солино';
+  function seriesCard(d) {
+    const sr = d.series, me = A.me(), admin = me && me.admin;
+    if (!sr) return '';
+    const stepIdx = STEP.findIndex(x => x[0] === sr.status);
+    const stepper = `<ol class="tr-steps">${STEP.map(([k, l], i) => `<li class="${i < stepIdx ? 'done' : i === stepIdx ? 'on' : ''}"><span>${i + 1}</span>${l}</li>`).join('')}</ol>`;
+    const fmtSeg = `<div class="seg sm">${Object.entries(FMT).map(([k, l]) => `<button class="${sr.format === k ? 'on' : ''}" data-action="tr-format" data-v="${k}" ${admin && sr.status === 'setup' ? '' : 'disabled'}>${l}</button>`).join('')}</div>`;
+    const ctrl = admin ? `<div class="row wrap" style="gap:6px">
+        ${sr.status === 'setup' ? `<button class="btn sm primary" data-action="tr-veto-start">▶ Veto эхлүүлэх</button>` : ''}
+        ${['veto', 'ready'].includes(sr.status) && sr.veto.length ? '<button class="btn sm" data-action="tr-undo">↶ Сүүлийн veto буцаах</button>' : ''}
+        ${sr.status === 'ready' ? `<button class="btn sm primary" data-action="tr-load" ${d.online ? '' : 'disabled title="Сервер offline"'}>${icon('send')} Серверт ачаалах</button>` : ''}
+        ${sr.status === 'live' && sr.phase === 'warmup' ? `<button class="btn sm primary" data-action="srv-cmd" data-type="match_start" ${d.online ? '' : 'disabled'}>▶ Match эхлүүлэх</button>` : ''}
+        ${sr.status !== 'setup' ? `<button class="btn sm danger" data-action="tr-cancel">${sr.status === 'finished' ? 'Шинэ цуврал' : 'Цуцлах'}</button>` : ''}
+      </div>` : '';
+    return `<div class="card tr-card">
+      ${CardHead('trophy', `BERX TOURNAMENT <span class="chip accent" style="margin-left:6px">${FMT[sr.format]}</span>`, fmtSeg)}
+      ${stepper}
+      ${ctrl}
+      ${sr.status === 'live' ? `<div class="tr-turn mine">● Серверт явж байна — Map ${sr.idx + 1}/${sr.maps.length} (${esc(A.mapInfo(sr.maps[sr.idx].map).name)}). ${sr.phase === 'live' ? 'Тоглолт явагдаж байна.' : sr.phase === 'between' ? 'Дараагийн map удахгүй автоматаар ачаалагдана.' : admin ? 'Тоглогчид орсны дараа «▶ Match эхлүүлэх» дарна (knife → тал сонголт автоматаар).' : 'Серверт орж багтайгаа нэгдэнэ үү.'}</div>` : ''}
+      ${vetoBoard(d)}
+      ${mapsList(d)}
+    </div>`;
+  }
+  function vetoBoard(d) {
+    const sr = d.series;
+    if (sr.status === 'setup') return `<div class="tr-hint">${sr.format === 'bo1' ? 'BO1: ахлагчид ээлжлэн 3, 3 map ban хийж, үлдсэн 1 map дээр тоглоно.' : sr.format === 'bo3' ? 'BO3: ахлагч бүр 1 map pick → үлдсэнийг ээлжлэн ban → сүүлийн 1 нь decider.' : 'BO5: 1, 1 pick → Баг 1 ban → Баг 2 pick, ban → Баг 1 pick → үлдсэн 1 нь decider.'}
+      Ахлагч = багийн 1-р слот. ${A.me() && A.me().admin ? 'Хоёр баг бүрдсэний дараа «Veto эхлүүлэх» дарна.' : 'Admin veto эхлүүлэхийг хүлээнэ үү.'}</div>`;
+    const by = Object.fromEntries(sr.veto.map((v, i) => [v.map, { ...v, i }]));
+    const order = Object.fromEntries((sr.maps || []).map((m, i) => [m.map, i + 1]));
+    const t = sr.turn;
+    const banner = t ? `<div class="tr-turn ${t.mine ? 'mine' : ''}"><b>${esc(t.name)}</b>-ийн ахлагч <span class="tr-act ${t.act}">${t.act === 'ban' ? 'BAN' : 'PICK'}</span> хийнэ <span class="dim">· алхам ${t.i + 1}/${sr.sequence.length}</span>${t.mine ? ' — <b class="accent">Таны ээлж</b>' : ''}</div>`
+      : sr.status !== 'veto' && sr.maps.length ? '<div class="tr-turn done">✓ Veto дууссан</div>' : '';
+    const seq = `<div class="tr-seq">${sr.sequence.map((x, i) => `<span class="${i < sr.veto.length ? 'done' : t && i === t.i ? 'on' : ''} ${x.act}">${x.team === 'team1' ? '1' : '2'} ${x.act === 'ban' ? 'BAN' : 'PICK'}</span>`).join('')}<span class="decider">DECIDER</span></div>`;
+    const cards = sr.pool.map(id => {
+      const m = A.mapInfo(id), v = by[id], n = order[id], dec = !v && n;
+      const cls = v ? v.act === 'ban' ? 'banned' : 'picked' : dec ? 'picked decider' : '';
+      const label = v ? `${v.act === 'ban' ? 'BAN' : 'PICK'} · ${esc(sr.names[v.team])}${n ? ` · Map ${n}` : ''}` : dec ? `DECIDER · Map ${n}` : '';
+      const canAct = t && t.mine && !v && sr.remaining.includes(id);
+      return `<div class="tr-map ${cls}" style="${m.img ? `--img:url(${m.img})` : ''}">
+        <span class="nm">${esc(m.name)}</span>${label ? `<span class="tag">${label}</span>` : ''}
+        ${canAct ? `<button class="btn sm ${t.act === 'ban' ? 'danger' : 'primary'}" data-action="tr-veto" data-map="${id}">${t.act === 'ban' ? 'BAN' : 'PICK'}</button>` : ''}
+      </div>`;
+    }).join('');
+    return `${banner}${seq}<div class="tr-pool">${cards}</div>`;
+  }
+  function mapsList(d) {
+    const sr = d.series;
+    const head = `<h4 class="tr-h">Тоглох map-ууд</h4>`;
+    if (!sr.maps || !sr.maps.length) return head + '<div class="tr-empty">Map сонгогдоогүй — veto дууссаны дараа энд харагдана.</div>';
+    const res = Object.fromEntries((sr.results || []).map(r => [r.idx, r]));
+    const wins = { team1: 0, team2: 0 }; (sr.results || []).forEach(r => { if (wins[r.winner] !== undefined) wins[r.winner]++; });
+    const top = sr.winner ? `<div class="tr-winner">🏆 <b>${esc(sr.names[sr.winner])}</b> WIN ${wins[sr.winner]}-${wins[sr.winner === 'team1' ? 'team2' : 'team1']}</div>`
+      : (sr.results || []).length ? `<div class="tr-score">${esc(sr.names.team1)} <b>${wins.team1} : ${wins.team2}</b> ${esc(sr.names.team2)}</div>` : '';
+    return head + top + `<div class="tr-maplist">${sr.maps.map((m, i) => {
+      const r = res[i], mi = A.mapInfo(m.map);
+      const cur = sr.status === 'live' && i === sr.idx && !r;
+      const win = r && r.winner ? `<span class="win"><b>${esc(sr.names[r.winner])}</b> WIN ${r.winner === 'team1' ? r.score1 : r.score2}-${r.winner === 'team1' ? r.score2 : r.score1}</span>`
+        : cur && sr.phase === 'live' ? `<span class="warn">● LIVE ${esc(sr.names.team1)} ${sr.live ? sr.live.score1 : 0} : ${sr.live ? sr.live.score2 : 0} ${esc(sr.names.team2)}</span>`
+        : cur ? '<span class="warn">Warmup · тоглогчдыг хүлээж байна</span>' : sr.status === 'live' && i === sr.idx + 1 && sr.phase === 'between' ? '<span class="warn">Удахгүй ачаалагдана...</span>' : '<span class="dim">Тоглоогүй</span>';
+      return `<div class="tr-mrow"><span class="tr-mn">MAP ${i + 1}</span><span class="tr-mimg" style="${mi.img ? `--img:url(${mi.img})` : ''}"></span>
+        <b>${esc(mi.name)}</b><span class="dim tr-by">${m.by === 'decider' ? 'Decider' : 'Pick · ' + esc(sr.names[m.by])} · ${sideTxt(m)}</span>${win}</div>`;
+    }).join('')}</div>`;
   }
 
-  function teamCol(d, team) {
+  /* ---------- Баг хуваах: 2 том хэсэг (Баг 1 = CT мөр, Баг 2 = T мөр) ---------- */
+  function teamCol(d, team, key, tour) {
     const me = A.me(), list = (d.teams && d.teams[team]) || [], cap = (d.cap || {})[team] || 5;
-    const mine = list.some(p => p.userId === me.id);
-    const full = list.length >= cap;
+    const sr = d.series, locked = tour && sr && sr.locked;
+    const mine = list.some(p => p.userId === me.id), full = list.length >= cap;
     const live = (d.server && d.server.players) || [];
-    const name = team === 'CT' ? 'Counter-Terrorists' : 'Terrorists';
-    return `<div class="team-col ${team.toLowerCase()}">
-      <div class="team-head"><span class="team-badge">${team}</span><b>${name}</b><span class="dim" style="margin-left:auto">${list.length}/${cap}</span></div>
+    const name = tour && sr ? sr.names[key] : team === 'CT' ? 'Counter-Terrorists' : 'Terrorists';
+    const rename = tour && me.admin && sr && sr.status !== 'live' ? `<details class="tr-rename"><summary title="Нэр солих">✎</summary>
+        <div class="row" style="gap:6px;margin-top:6px"><input class="input" id="tr-name-${key}" maxlength="24" value="${esc((sr.customNames || {})[key] || '')}" placeholder="${esc('Team ' + (list[0] ? list[0].nick : '...'))}" style="height:34px">
+        <button class="btn sm primary" data-action="tr-name" data-team="${key}">Хадгалах</button></div><div class="dim" style="font-size:11px;margin-top:4px">Хоосон = автомат (1-р слотын хүний нэрээр)</div></details>` : '';
+    return `<div class="team-col tr-team ${key}">
+      <div class="team-head"><span class="team-badge">${tour ? (key === 'team1' ? '1' : '2') : team}</span><b class="tr-team-name">${esc(name)}</b>${rename}<span class="dim" style="margin-left:auto">${list.length}/${cap}</span></div>
       <div class="team-slots">
-        ${Array.from({ length: cap }).map((_, i) => { const p = list[i]; if (!p) return '<div class="team-slot empty"><span>Хоосон</span></div>';
+        ${Array.from({ length: cap }).map((_, i) => { const p = list[i]; if (!p) return `<div class="team-slot empty"><span>Слот ${i + 1} · хоосон</span></div>`;
           const m = A.member(p.userId); const inSrv = p.steamId && live.some(x => x.steamId === p.steamId);
-          return `<div class="team-slot">${Avatar(m || { nick: p.nick }, 34)}<div style="min-width:0;flex:1"><b>${esc(p.nick)}</b><div class="dim" style="font-size:11px">${p.steamId ? (inSrv ? '<span class="win">● Серверт байна</span>' : 'Steam ✓') : '<span class="loss">Steam ID алга</span>'}</div></div>
-            ${me.admin ? moveSelect(p.userId, team) : ''}</div>`; }).join('')}
+          return `<div class="team-slot ${i === 0 && tour ? 'captain' : ''}">${Avatar(m || { nick: p.nick }, 34)}<div style="min-width:0;flex:1"><b>${esc(p.nick)}</b>${i === 0 && tour ? ' <span class="chip accent tr-cap">👑 Ахлагч</span>' : ''}<div class="dim" style="font-size:11px">${p.steamId ? (inSrv ? '<span class="win">● Серверт байна</span>' : 'Steam ✓') : '<span class="loss">Steam ID алга</span>'}</div></div>
+            ${me.admin && !locked ? moveSelect(p.userId, team) : ''}</div>`; }).join('')}
       </div>
-      ${mine ? `<button class="btn block" data-action="srv-leave">Багаас гарах</button>` : `<button class="btn ${team === 'CT' ? 'ct-btn' : 't-btn'} block" data-action="srv-join" data-team="${team}" ${full ? 'disabled' : ''}>${full ? 'Баг дүүрсэн' : 'Нэгдэх'}</button>`}
+      ${locked ? '<div class="tr-locked">🔒 Баг түгжигдсэн</div>' : mine ? `<button class="btn block" data-action="srv-leave">Багаас гарах</button>` : `<button class="btn ${team === 'CT' ? 'ct-btn' : 't-btn'} block" data-action="srv-join" data-team="${team}" ${full ? 'disabled' : ''}>${full ? 'Баг дүүрсэн' : 'Нэгдэх'}</button>`}
     </div>`;
   }
   function moveSelect(userId, cur) {
-    return `<select class="input srv-move" data-srv-move="${userId}" aria-label="Баг солих">${[['CT', 'CT'], ['T', 'T'], ['SPEC', 'Spec'], ['NONE', 'Хасах']].map(([v, l]) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    return `<select class="input srv-move" data-srv-move="${userId}" aria-label="Баг солих">${[['CT', 'Баг 1 / CT'], ['T', 'Баг 2 / T'], ['SPEC', 'Spec'], ['NONE', 'Хасах']].map(([v, l]) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   }
 
-  function teamsCard(d) {
+  function teamsCard(d, tour) {
     const me = A.me();
     const spec = (d.teams && d.teams.SPEC) || [];
     const mySpec = spec.some(p => p.userId === me.id);
-    const pendingApply = d.teamsVersion && d.appliedTeamsVersion !== d.teamsVersion;
-    return `<div class="card">
-      ${CardHead('crew', 'Баг сонгох', me.admin ? `<button class="btn sm" data-action="srv-shuffle">${icon('shuffle')} Санамсаргүй хуваах</button><button class="btn sm primary" data-action="srv-cmd" data-type="apply_teams" ${d.online && !(d.arena && d.arena.aim) ? '' : 'disabled'} title="MatchZy-аар SteamID64-ээр түгжинэ">${icon('send')} Серверт хэрэгжүүлэх</button>` : '')}
-      ${d.arena && d.arena.aim ? `<div class="note mb">🎯 AIM ${d.arena.aim.size}v${d.arena.aim.size}: баг бүрт ${d.arena.aim.size} хүн. Сервер дээр багаа тоглоом дотроо сонгоно (MatchZy түгжээ AIM-д ашиглагдахгүй).</div>` : ''}
-      ${!me.steamId ? '<div class="note warn mb">⚠️ CT/T багт нэгдэхийн тулд Steam ID холбох шаардлагатай (Тохиргоо → Профайл). Сервер таныг SteamID64-ээр таньж багт оруулна.</div>' : ''}
-      <div class="teams-grid">${teamCol(d, 'CT')}<div class="vs display">VS</div>${teamCol(d, 'T')}</div>
+    const sr = d.series;
+    return `<div class="card tr-teams">
+      ${CardHead('crew', tour ? 'Баг хуваах' : 'Багууд')}
+      ${!tour && d.arena && d.arena.aim ? `<div class="note mb">🎯 AIM ${d.arena.aim.size}v${d.arena.aim.size}: баг бүрт ${d.arena.aim.size} хүн. Сервер дээр багаа тоглоом дотроо сонгоно.</div>` : ''}
+      ${tour ? '<div class="note mb">🛡️ Багт ороогүй хүн тоглолтын серверт орох боломжгүй (SteamID64-ээр түгжинэ). Багийн 1-р слотын хүн = ахлагч (map veto хийнэ).</div>' : ''}
+      ${!me.steamId ? '<div class="note warn mb">⚠️ Багт нэгдэхийн тулд Steam ID холбох шаардлагатай (Тохиргоо → Профайл). Сервер таныг SteamID64-ээр таньж багт оруулна.</div>' : ''}
+      <div class="teams-grid">${teamCol(d, 'CT', 'team1', tour)}<div class="vs display">VS${tour && sr ? `<small>${FMT[sr.format]}</small>` : ''}</div>${teamCol(d, 'T', 'team2', tour)}</div>
       <div class="spec-row">
         <span class="team-badge spec">SPEC</span>
-        <div class="row wrap" style="gap:8px;flex:1">${spec.length ? spec.map(p => `<span class="fp on">${Avatar(A.member(p.userId) || { nick: p.nick }, 22)}${esc(p.nick)}${me.admin ? moveSelect(p.userId, 'SPEC') : ''}</span>`).join('') : '<span class="dim" style="font-size:12.5px">Spectator алга</span>'}</div>
+        <div class="row wrap" style="gap:8px;flex:1">${spec.length ? spec.map(p => `<span class="fp on">${Avatar(A.member(p.userId) || { nick: p.nick }, 22)}${esc(p.nick)}${me.admin && !(tour && sr && sr.locked) ? moveSelect(p.userId, 'SPEC') : ''}</span>`).join('') : '<span class="dim" style="font-size:12.5px">Spectator алга</span>'}</div>
         ${mySpec ? '<button class="btn sm" data-action="srv-leave">Гарах</button>' : '<button class="btn sm" data-action="srv-join" data-team="SPEC">👁 Spectator</button>'}
       </div>
-      ${me.admin && pendingApply ? `<div class="note mt">ℹ️ Сайт дээрх баг өөрчлөгдсөн. «Серверт хэрэгжүүлэх» дарахад MatchZy тоглогчдыг SteamID64-ээр нь багт түгжинэ (буруу багт орох боломжгүй).</div>` : ''}
     </div>`;
   }
 
@@ -262,6 +309,9 @@
         <div class="adm-box">
           <h4>Горим</h4>
           <div class="seg" style="flex-wrap:wrap">${Object.entries(MODE).map(([k, l]) => `<button class="${s.mode === k ? 'on' : ''}" data-action="srv-cmd" data-type="mode" data-arg-value="${k}" ${dis}>${l}</button>`).join('')}</div>
+          <h4 class="mt">Map солих <span class="dim" style="font-weight:500">(энгийн тоглолт)</span></h4>
+          <div class="seg" style="flex-wrap:wrap">${(d.maps || A.LAN_MAPS).map(id => { const miss = ((d.server && d.server.mapsAvailable) || {})[id] === false, cur = d.server && d.server.map && mapIdOf(d.server.map) === id;
+            return `<button class="${cur ? 'on' : ''}" data-action="srv-cmd" data-type="changemap" data-arg-map="${id}" ${dis || (miss ? 'disabled title="Серверт суугаагүй"' : '')}>${esc(A.mapInfo(id).name)}</button>`; }).join('')}</div>
           <h4 class="mt">Match</h4>
           <div class="row wrap" style="gap:6px">
             <button class="btn sm" data-action="srv-cmd" data-type="warmup_start" ${dis}>Warmup эхлүүлэх</button>
@@ -311,7 +361,10 @@
       ${!d ? '<div class="card empty-state"><div class="e">⏳</div>Серверийн төлөв ачаалж байна...</div>' : `
       ${statusCard(d)}
       ${workshopBanner(d)}
-      <div class="grid mt cols" style="--c:1fr 1.15fr">${mapsCard(d)}${teamsCard(d)}</div>
+      <div class="mt">${modeTabs(d)}</div>
+      ${curTab(d) === 'aim'
+        ? `<div class="grid cols" style="--c:1fr 1.15fr"><div class="card">${aimSection(d)}</div>${teamsCard(d, false)}</div>`
+        : `${teamsCard(d, true)}<div class="mt">${seriesCard(d)}</div>`}
       ${d.online && d.server && d.server.players && d.server.players.length ? `<div class="card mt">${CardHead('users', 'Серверт байгаа тоглогчид')}<div class="row wrap" style="gap:8px">${d.server.players.map(p => `<span class="chip ${p.team === 'CT' ? 'ct-chip' : p.team === 'T' ? 't-chip' : ''}">${p.bot ? '🤖 ' : ''}${esc(p.name)}${p.ping !== null && p.ping !== undefined && !p.bot ? ` · ${p.ping}ms` : ''}</span>`).join('')}</div></div>` : ''}
       ${me && me.admin ? `<div class="mt">${adminPanel(d)}</div>` : ''}`}`;
   }
@@ -320,7 +373,16 @@
     'srv-vote'(el) { act('server.vote', { map: el.dataset.map }); },
     'srv-join'(el) { act('server.join', { team: el.dataset.team }, el.dataset.team === 'SPEC' ? 'Spectator боллоо 👁' : `${el.dataset.team} багт нэгдлээ`); },
     'srv-leave'() { act('server.leave', {}); },
-    'srv-shuffle'() { window.BerxApp.confirm('CT/T багийн гишүүдийг санамсаргүй хуваах уу?', () => act('server.shuffle', {}, 'Баг санамсаргүй хуваагдлаа 🎲')); },
+    'tr-format'(el) { act('series.setup', { format: el.dataset.v }); },
+    'tr-name'(el) { const k = el.dataset.team, v = document.getElementById('tr-name-' + k)?.value || ''; act('series.name', { team: k, name: v.trim() || null }, 'Багийн нэр хадгалагдлаа'); },
+    'tr-veto-start'() { const sr = ui().data.series; window.BerxApp.confirm(`${FMT[sr.format]} map veto эхлүүлэх үү? Багийн бүрэлдэхүүн түгжигдэнэ (ахлагч = 1-р слот).`, () => act('series.veto_start', {}, 'Veto эхэллээ')); },
+    'tr-veto'(el) {
+      const sr = ui().data.series, t = sr.turn, m = A.mapInfo(el.dataset.map).name;
+      window.BerxApp.confirm(`${m} — ${t.act === 'ban' ? 'BAN' : 'PICK'} хийх үү?`, () => act('series.veto', { map: el.dataset.map }, `${m} ${t.act === 'ban' ? 'ban' : 'pick'} хийгдлээ`));
+    },
+    'tr-undo'() { window.BerxApp.confirm('Сүүлийн veto алхмыг буцаах уу?', () => act('series.veto_undo', {}, 'Буцаагдлаа')); },
+    'tr-cancel'() { const fin = ui().data.series.status === 'finished'; window.BerxApp.confirm(fin ? 'Шинэ цуврал эхлүүлэх үү? (Дууссан цуврал тоглолтын түүхэд хадгалагдсан.)' : 'Цувралыг цуцлах уу? Veto, үр дүн арилж, баг дахин нээгдэнэ. Серверт явж байвал зогсооно.', () => act('series.cancel', {}, fin ? 'Шинэ цуврал' : 'Цуцлагдлаа')); },
+    'tr-load'() { const sr = ui().data.series; window.BerxApp.confirm(`${sr.names.team1} vs ${sr.names.team2} (${FMT[sr.format]}) — 1-р map-ыг (${A.mapInfo(sr.maps[0].map).name}) серверт ачаалах уу? Зөвхөн багийн тоглогчид серверт орно.`, () => cmd('series_load', { id: sr.id }, 'Цувралыг серверт ачаалах')); },
     'srv-cmd'(el) {
       const args = {}; Object.keys(el.dataset).filter(k => k.startsWith('arg')).forEach(k => { args[k.slice(3).toLowerCase()] = el.dataset[k]; });
       const type = el.dataset.type, label = (ui().data && ui().data.commandTypes && ui().data.commandTypes[type]) || type;
