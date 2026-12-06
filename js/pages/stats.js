@@ -3,7 +3,7 @@
   'use strict';
   const U = window.BerxUI, A = window.BerxAPI;
   const { icon, esc, Avatar, CardHead, StatTile } = U;
-  const ui = () => (window.BerxApp.ui.stats ||= { member: null, tab: 'overview', lbTab: 'premier', berxMode: 'all' });
+  const ui = () => (window.BerxApp.ui.stats ||= { member: null, tab: 'berx', lbTab: 'brp', berxMode: 'all' });   // BRP / BERX ARENA анхдагч; FACEIT, Premier — сонголтоор
   const has = (v) => v !== null && v !== undefined && !Number.isNaN(+v);
   const f = (v, d = 0, suf = '') => has(v) ? (+v).toFixed(d) + suf : '—';
   const big = (v) => has(v) && +v ? (+v).toLocaleString('en-US') : '—';
@@ -56,7 +56,10 @@
     const fl = fc ? (fc.lifetime || {}) : {};
     const prAgg = aggOf(prList);
     const ps = live ? (s.premierStats || null) : { rating: m.premier, wr: prAgg.wr, kd: prAgg.kd, hs: prAgg.hs, adr: prAgg.adr, matches: prList.length, leetifyRating: prAgg.rating };
-    const lbRows = A.leaderboard(u.lbTab === 'faceit' ? 'elo' : u.lbTab === 'kd' ? 'kd' : 'premier', 'all');
+    const RKP = window.BerxPages.ranking, rkU = RKP && RKP.ui();
+    if (u.lbTab === 'brp' && live && rkU && !rkU.board && !rkU.loading && !rkU.error) setTimeout(() => RKP.load(), 0);
+    const brpRows = rkU && rkU.board ? rkU.board.ranked.map(x => ({ m: A.member(x.userId) || { id: x.userId, nick: x.nick }, rank: x.position, value: x.brp, display: x.brp.toLocaleString('en-US'), agg: {} })) : [];
+    const lbRows = u.lbTab === 'brp' ? brpRows : A.leaderboard(u.lbTab === 'faceit' ? 'elo' : u.lbTab === 'kd' ? 'kd' : 'premier', 'all');
     const withPrem = A.members().filter(x => x.premier);
     const avgRating = withPrem.length ? Math.round(withPrem.reduce((a, x) => a + x.premier, 0) / withPrem.length) : 0;
     const loading = live && !s.loaded ? '<div class="empty-state"><div class="e">⏳</div>Тоглолтын түүх ачаалж байна...</div>' : null;
@@ -129,7 +132,7 @@
         : `<div class="note warn mb">🧪 <span><b>DEMO өгөгдөл.</b> Vercel дээрх жинхэнэ сайтад FACEIT, Leetify-аас бодитоор татагдана.</span></div>`;
 
     return `
-      ${U.Hero({ kicker: 'CS2 CREW ///', title: 'STATISTICS', lead: 'FACEIT болон Premier статистик, тоглолтын түүх.' })}
+      ${U.Hero({ kicker: 'CS2 CREW ///', title: 'STATISTICS', lead: 'BRP ба BERX ARENA-ийн статистик — FACEIT, Premier-ийг сонгож харна.' })}
       ${note}
       <div class="stats-layout">
         <div>
@@ -144,29 +147,40 @@
               <select class="input mt" style="height:36px;max-width:220px" data-stats-member aria-label="Гишүүн сонгох">${A.members().map(x => `<option value="${x.id}" ${x.id === m.id ? 'selected' : ''}>${esc(x.nick)}</option>`).join('')}</select>
             </div>
             <div class="kpis" style="display:contents">
+              ${brpKpi(m)}
               <div><div class="kpi-label"><span class="premier">▮▮▮</span> Premier rating</div><div class="big-num">${big(m.premier)}</div>${has(s.ratingGain) && s.ratingGain ? `<div class="${s.ratingGain >= 0 ? 'win' : 'loss'}" style="font-size:12px;font-weight:700">${s.ratingGain >= 0 ? '▲ +' : '▼ '}${s.ratingGain} <span class="dim">(30 хоног)</span></div>` : ''}</div>
               <div><div class="kpi-label"><span class="accent">◢</span> FACEIT ELO</div><div class="big-num">${big(m.faceitElo)}</div></div>
               <div style="text-align:center">${U.LevelBadge(s.level).replace('class="lvl', 'style="width:54px;height:54px;font-size:20px;margin:0 auto" class="lvl')}<div class="display" style="font-size:16px;margin-top:6px">LVL ${s.level || '—'}</div></div>
             </div>
           </div>
           <div class="tabs mt">
-            ${[['overview', 'stats', 'Ерөнхий'], ['faceit', 'zap', 'FACEIT'], ['premier', 'trophy', 'Premier'], ['berx', 'server', 'BERX ARENA'], ['maps', 'map', 'Газрын статистик'], ['trend', 'trend', 'График']].map(([k, ic, l]) => `<button class="${u.tab === k ? 'on' : ''}" data-action="stats-tab" data-v="${k}">${icon(ic)} ${l}</button>`).join('')}
+            ${[['berx', 'server', 'BRP · BERX'], ['overview', 'stats', 'Ерөнхий'], ['faceit', 'zap', 'FACEIT'], ['premier', 'trophy', 'Premier'], ['maps', 'map', 'Газрын статистик'], ['trend', 'trend', 'График']].map(([k, ic, l]) => `<button class="${u.tab === k ? 'on' : ''}" data-action="stats-tab" data-v="${k}">${icon(ic)} ${l}</button>`).join('')}
           </div>
           ${tabBody[u.tab]}
         </div>
         <div class="col" style="gap:18px">
           <div class="card lb-mini">
             ${CardHead('trophy', '<span class="display">BERX Crew Leaderboard</span>')}
-            <div class="seg" style="width:100%;margin-bottom:6px">${[['premier', 'Premier'], ['faceit', 'FACEIT'], ['kd', 'K/D']].map(([k, l]) => `<button style="flex:1" class="${u.lbTab === k ? 'on' : ''}" data-action="stats-lb" data-v="${k}">${l}</button>`).join('')}</div>
+            <div class="seg" style="width:100%;margin-bottom:6px">${[['brp', 'BRP'], ['premier', 'Premier'], ['faceit', 'FACEIT'], ['kd', 'K/D']].map(([k, l]) => `<button style="flex:1" class="${u.lbTab === k ? 'on' : ''}" data-action="stats-lb" data-v="${k}">${l}</button>`).join('')}</div>
+            ${u.lbTab === 'brp' && !brpRows.length ? `<div class="empty-state" style="padding:18px">${!live ? 'BRP зөвхөн сервертэй холбогдсон сайтад' : rkU && rkU.error ? 'Чансаа ачаалагдсангүй' : rkU && rkU.board ? 'Чансаатай тоглогч алга' : 'Чансаа ачаалж байна...'}</div>` : ''}
             ${lbRows.map(r => `<button class="r" style="width:100%;text-align:left;${r.m.id === m.id ? 'background:rgba(255,106,0,.08);border-radius:8px' : ''}" data-action="stats-member" data-id="${r.m.id}">
               ${r.rank <= 3 ? `<span class="medal g${r.rank}">${r.rank}</span>` : `<span class="dim" style="text-align:center">${r.rank}</span>`}${Avatar(r.m, 30)}<b>${esc(r.m.nick)}</b>
-              <span class="mono ${u.lbTab === 'premier' ? 'premier' : u.lbTab === 'faceit' ? 'accent' : ''}" style="font-weight:800">${r.value ? r.display : '—'}</span><span class="dim mono" style="font-size:11.5px">${r.agg.kd ? (+r.agg.kd).toFixed(2) : ''}</span></button>`).join('')}
+              <span class="mono ${u.lbTab === 'premier' ? 'premier' : u.lbTab === 'faceit' || u.lbTab === 'brp' ? 'accent' : ''}" style="font-weight:800">${r.value ? r.display : '—'}</span><span class="dim mono" style="font-size:11.5px">${r.agg.kd ? (+r.agg.kd).toFixed(2) : ''}</span></button>`).join('')}
           </div>
           <div class="card" style="background:linear-gradient(90deg,rgba(20,21,24,.95),rgba(20,21,24,.6)),url(assets/art/counter-strike--9192-1280.webp) right 30%/cover">
             <div class="kpi-label">Crew average Premier</div><div class="big-num">${avgRating ? avgRating.toLocaleString('en-US') : '—'}</div>
           </div>
         </div>
       </div>`;
+  }
+
+  // Профайл картын эхний KPI: BRP (BERX чансаа). Өгөгдөл = профайлын модалынхтай ижил /berx/ranking/users/<id> (кэштэй)
+  function brpKpi(m) {
+    const RKP = window.BerxPages.ranking;
+    if (!A.isLive() || !RKP || !RKP.userData) return '';
+    const d = RKP.userData(m.id), p = d && d.player, R = window.BerxRank;
+    if (!p) return `<div><div class="kpi-label"><span class="accent">◆</span> BRP</div><div class="big-num dim">…</div></div>`;
+    return `<div><div class="kpi-label"><span class="accent">◆</span> BRP · ${p.unranked ? 'Чансаагүй' : esc(p.rankName)}</div><div class="big-num accent">${p.brp.toLocaleString('en-US')}</div>${p.next ? `<div class="dim" style="font-size:12px">${p.next.need.toLocaleString('en-US')} BRP дутуу → ${esc(p.next.name)}</div>` : ''}</div>`;
   }
 
   function mapBlock(s) {

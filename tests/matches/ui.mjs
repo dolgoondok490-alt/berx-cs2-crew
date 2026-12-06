@@ -25,7 +25,7 @@ const reg = async (nick, login, sid) => {
 };
 const S = (n) => '7656119800000000' + n;
 const A = await reg('DOK', 'a@berx.mn', S(1)), K = await reg('Kaze', 'k@berx.mn', S(2)), T = await reg('Tuya', 't@berx.mn', S(3)), N = await reg('Nomad', 'n@berx.mn', null);
-await reg('Bat', 'b@berx.mn', S(4)); await reg('Saraa', 's@berx.mn', S(5)); await reg('Enkh', 'e@berx.mn', S(6));
+const BAT = await reg('Bat', 'b@berx.mn', S(4)); await reg('Saraa', 's@berx.mn', S(5)); await reg('Enkh', 'e@berx.mn', S(6));
 
 /* ---------- өгөгдөл (simulated agent дүн) ---------- */
 const base = Date.UTC(2026, 10, 14, 10, 0);
@@ -45,7 +45,7 @@ const aim = (i, mode, weapon, target, ct, t, players, o = {}) => matches.push({ 
 aim(1, 'aim1v1', 'awp', 10, 10, 7, [pl(1, 'DOK', 'CT', 10, 7, 0, 6, 1700, null, 17), pl(2, 'Kaze', 'T', 7, 10, 0, 3, 1180, null, 17)]);
 aim(2, 'aim2v2', 'ak47', 13, 9, 13, [pl(1, 'DOK', 'CT', 11, 13, 2, 7, 1650, null, 22), pl(4, 'Bat', 'CT', 8, 13, 3, 4, 1300, null, 22), pl(2, 'Kaze', 'T', 14, 9, 2, 9, 1800, null, 22), pl(5, 'Saraa', 'T', 12, 10, 4, 6, 1500, null, 22)]);
 aim(3, 'aim1v1', 'ak47', 16, 5, 3, [pl(1, 'DOK', 'CT', 5, 3, 0, 2, 0, null, 8), pl(2, 'Kaze', 'T', 3, 5, 0, 1, 0, null, 8)], { status: 'interrupted', status_reason: 'agent_restart', winner: null, has_damage: false });
-for (let i = 0; i < 12; i++) aim(10 + i, 'aim1v1', i % 2 ? 'm4a1s' : 'awp', 10, 10, i % 7, [pl(4, 'Bat', 'CT', 10, i % 7, 0, 4, 0, null, 10 + i % 7), pl(5, 'Saraa', 'T', i % 7, 10, 0, Math.min(1, i % 7), 0, null, 10 + i % 7)], { has_damage: false });
+for (let i = 0; i < 13; i++) aim(10 + i, 'aim1v1', i % 2 ? 'm4a1s' : 'awp', 10, 10, i % 7, [pl(4, 'Bat', 'CT', 10, i % 7, 0, 4, 0, null, 10 + i % 7), pl(5, 'Saraa', 'T', i % 7, 10, 0, Math.min(1, i % 7), 0, null, 10 + i % 7)], { has_damage: false });
 for (const m of matches) { const r = await fetch(B + '/server/agent/matches', { method: 'POST', headers: { authorization: 'Bearer ' + SECRET, 'content-type': 'application/json' }, body: JSON.stringify({ match: m }) }); if (r.status !== 200) console.log('seed', r.status, await r.text()); }
 ok(true, `seed: ${matches.length} тоглолт (agent ingest-ээр, simulated)`);
 
@@ -67,26 +67,44 @@ await D.goto(ORIGIN + '/#matches'); await D.waitForSelector('.mh-row', { timeout
 console.log('\n== Match History');
 ok(await D.$eval('.sidebar a[href="#matches"]', a => a.textContent.includes('Тоглолтын түүх')), 'sidebar: "Тоглолтын түүх"');
 let r = await rows(D);
-ok(r.length === 15 && !!(await D.$('[data-action="mh-more"]')), 'эхний 15 тоглолт + "Цааш үзэх"');
+// Зөвхөн өөрийн тоглолт: DOK 7 тоглолтод оролцсон (Competitive 4 + AIM 3). Бусдын тоглолт харагдахгүй.
+ok(r.length === 7 && !(await D.$('[data-action="mh-more"]')) && r.every(x => /Хожсон|Хожигдсон|Тэнцсэн|Тасалдсан|Зогсоосон/.test(x.res)), 'зөвхөн өөрийн 7 тоглолт, бүгдэд таны үр дүн (бусдын тоглолт алга)');
+ok(!r.some(x => /CT ялсан|T ялсан/.test(x.res)), 'өөрөө тоглоогүй тоглолт жагсаалтад орохгүй');
+const tabsMh = await D.$$eval('[data-action="mh-filter"]', e => e.map(x => x.dataset.v));
+ok(JSON.stringify(tabsMh) === '["all","competitive","aim"]', '«Бүгд / Миний тоглолтууд» сонголт хасагдсан: Бүгд · Competitive · AIM');
 const mir = r.find(x => /Mirage/.test(x.txt));
 ok(r[0].txt.includes('Aim_map1v1cfg') && r[0].txt.includes('AIM 1v1') && /AWP · first to 10/.test(r[0].txt) && r[0].res === 'Хожсон', 'хамгийн сүүлийнх: AIM 1v1 Aim_map1v1cfg (catalog нэр), AWP first to 10, "Хожсон"');
 ok(mir && !mir.txt.includes('de_mirage') && mir.txt.includes('Competitive 5v5') && mir.res === 'Хожсон' && /13\s*:\s*9/.test(mir.txt), 'Competitive: "Mirage" (нэр), 13:9, таны үр дүн');
 ok(await D.$$eval('.mh-thumb', e => e.slice(0, 3).every(x => /url\(/.test(getComputedStyle(x).backgroundImage))), 'map зураг (Competitive: local, AIM: Workshop)');
-await D.click('[data-action="mh-more"]'); await D.waitForFunction(() => document.querySelectorAll('.mh-row').length === 19, null, { timeout: 8000 });
-ok(!(await D.$('[data-action="mh-more"]')), 'бүх 19 ачаалагдсаны дараа "Цааш үзэх" алга');
-r = await rows(D);
 ok(r.some(x => /Тасалдсан/.test(x.res)) && r.some(x => /Зогсоосон/.test(x.res)), 'дуусаагүй тоглолтод "Тасалдсан" / "Зогсоосон"');
-ok(r.filter(x => /CT ялсан|T ялсан/.test(x.res)).length === 12, 'өөрөө тоглоогүй тоглолтод ялагч тал (CT/T ялсан)');
-for (const [f, n, re] of [['competitive', 4, /Competitive 5v5/], ['aim1v1', 14, /AIM 1v1/], ['aim2v2', 1, /AIM 2v2/], ['mine', 7, /./]]) {
-  await D.click(`[data-action="mh-filter"][data-v="${f}"]`); await D.waitForFunction((n) => document.querySelectorAll('.mh-row').length === Math.min(n, 15) && !document.querySelector('.mh-tabs ~ .card .e'), n, { timeout: 8000 }).catch(() => {});
-  r = await rows(D); ok(r.length === Math.min(n, 15) && r.every(x => re.test(x.txt)), `шүүлтүүр ${f}: ${r.length}`);
+for (const [f, n, re] of [['competitive', 4, /Competitive 5v5/], ['aim', 3, /AIM (1v1|2v2)/]]) {
+  await D.click(`[data-action="mh-filter"][data-v="${f}"]`); await D.waitForFunction((n) => document.querySelectorAll('.mh-row').length === n && !document.querySelector('.mh-tabs ~ .card .e'), n, { timeout: 8000 }).catch(() => {});
+  r = await rows(D); ok(r.length === n && r.every(x => re.test(x.txt)), `шүүлтүүр ${f}: ${r.length}`);
 }
-ok(r.every(x => /Хожсон|Хожигдсон|Тэнцсэн|Тасалдсан|Зогсоосон/.test(x.res)), '"Миний тоглолтууд": бүгдэд таны үр дүн');
-if (SHOTS) { await D.click('[data-action="mh-filter"][data-v="all"]'); await D.waitForSelector('.mh-row'); await D.screenshot({ path: SHOTS + '/1-desktop-match-history.png' }); }
+await D.click('[data-action="mh-filter"][data-v="all"]'); await D.waitForFunction(() => document.querySelectorAll('.mh-row').length === 7, null, { timeout: 8000 });
+if (SHOTS) await D.screenshot({ path: SHOTS + '/1-desktop-match-history.png' });
+// Бусдын түүх: профайлаас нь (Bat — 16 тоглолт → 15 + "Цааш үзэх")
+console.log('\n== Бусдын тоглолтын түүх (профайлаас)');
+await D.evaluate(id => { const App = window.BerxApp; App.modal = window.BerxUI.ProfileModal(window.BerxAPI.member(id)); App.render(); }, BAT.id);
+await D.waitForSelector('.modal [data-action="mh-user"]', { timeout: 10000 });
+await D.click('.modal [data-action="mh-user"]');
+await D.waitForFunction(() => document.querySelectorAll('.mh-row').length === 15 && /BAT/.test((document.querySelector('.page') || {}).textContent || ''), null, { timeout: 10000 });
+r = await rows(D);
+ok(r.length === 15 && !!(await D.$('[data-action="mh-more"]')) && await D.$eval('.page', e => /Bat-ийн BERX ARENA серверт тоглосон тоглолтууд/.test(e.textContent)), 'профайл → «Тоглолтын түүх»: Bat-ийн 15 тоглолт + "Цааш үзэх"');
+await D.click('[data-action="mh-more"]'); await D.waitForFunction(() => document.querySelectorAll('.mh-row').length === 16, null, { timeout: 8000 });
+ok(!(await D.$('[data-action="mh-more"]')), 'Bat: бүх 16 ачаалагдсан');
+r = await rows(D);
+ok(r.every(x => /Хожсон|Хожигдсон|Тэнцсэн|Тасалдсан|Зогсоосон/.test(x.res)) && r.filter(x => /Ancient/.test(x.txt)).length === 1, 'Bat-ийн үр дүн (Bat-ийн талаас)');
+if (SHOTS) await D.screenshot({ path: SHOTS + '/1b-desktop-other-history.png' });
+await D.click('[data-action="mh-self"]'); await D.waitForFunction(() => document.querySelectorAll('.mh-row').length === 7 && !document.querySelector('[data-action="mh-self"]'), null, { timeout: 8000 });
+ok(true, '«← Миний тоглолтын түүх» → өөрийн 7 тоглолт');
+const other = await (await fetch(B + '/berx/matches?user=' + BAT.id + '&limit=50', { headers: { cookie: K.c } })).json();
+ok(other.items.length === 16 && other.user.nick === 'Bat' && !other.user.self, 'API: гишүүн бусдын түүхийг ?user=-ээр (профайлаас) авна');
+const mineK = await (await fetch(B + '/berx/matches?limit=50', { headers: { cookie: K.c } })).json();
+ok(mineK.items.length === 6 && mineK.user.self, 'API: анхдагч = зөвхөн өөрийн тоглолт (Kaze 6)');
 
 /* ---------- дэлгэрэнгүй ---------- */
 console.log('\n== Match details');
-await D.click('[data-action="mh-filter"][data-v="all"]'); await D.waitForSelector('.mh-row');
 await D.click('.mh-row:has-text("Mirage")'); await D.waitForSelector('.mh-table');
 ok(await D.$eval('.modal', e => /Mirage/.test(e.textContent) && /13\s*:\s*9/.test(e.querySelector('.mh-final').textContent) && /Counter-Terrorists ялсан/.test(e.textContent) && /38 мин/.test(e.textContent)), 'дэлгэрэнгүй: map, оноо 13:9, ялагч, хугацаа');
 const th = await D.$$eval('.mh-team.ct .mh-table th', e => e.map(x => x.textContent));
@@ -110,7 +128,7 @@ console.log('\n== BERX profile');
 const api = await (await fetch(B + `/berx/players/${S(1)}/stats`, { headers: { cookie: A.c } })).json();
 await D.goto(ORIGIN + '/#stats'); await D.waitForSelector('[data-action="stats-tab"][data-v="berx"]', { timeout: 15000 });
 const tabs = await D.$$eval('[data-action="stats-tab"]', e => e.map(x => x.dataset.v));
-ok(['overview', 'faceit', 'premier', 'berx', 'maps', 'trend'].every(t => tabs.includes(t)), 'FACEIT/Premier табууд хэвээр + тусдаа "BERX ARENA" таб');
+ok(tabs[0] === 'berx' && ['overview', 'faceit', 'premier', 'berx', 'maps', 'trend'].every(t => tabs.includes(t)) && !!(await D.$('[data-action="stats-tab"][data-v="berx"].on')), 'BRP · BERX таб эхэнд, анхдагч; FACEIT/Premier сонголтоор');
 await D.click('[data-action="stats-tab"][data-v="berx"]'); await D.waitForSelector('.statrow .stat', { timeout: 8000 }); await D.waitForTimeout(400);
 let txt = await D.$eval('.page', e => e.textContent.replace(/\s+/g, ' '));
 // DOK: дууссан 5 (Mirage W, Inferno L, Nuke W, AIM1v1 W, AIM2v2 L); Ancient (aborted), AIM (interrupted) нийт дүнд орохгүй
@@ -143,7 +161,7 @@ await D.evaluate(() => { window.BerxApp.ui.matches = null; }); await D.goto(ORIG
 await D.waitForFunction(() => /ачаалагдсангүй/.test((document.querySelector('.page') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
 ok(/Тоглолтын түүх ачаалагдсангүй/.test(await D.$eval('.page', e => e.textContent)) && !!(await D.$('[data-action="mh-retry"]')), 'API алдаа → ойлгомжтой мессеж + "Дахин ачаалах"');
 await D.click('[data-action="mh-retry"]'); await D.waitForSelector('.mh-row');
-ok((await D.$$('.mh-row')).length === 15, 'Дахин ачаалах → жагсаалт');
+ok((await D.$$('.mh-row')).length === 7, 'Дахин ачаалах → жагсаалт');
 
 /* ---------- mobile ---------- */
 console.log('\n== mobile');

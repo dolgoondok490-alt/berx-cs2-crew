@@ -18,7 +18,7 @@ const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
 
-const VERSION = '1.5.4';
+const VERSION = '1.5.5';
 
 /* ---------- тохиргоо ---------- */
 (function loadEnv() {
@@ -131,8 +131,18 @@ async function readSettings() {
   const out = {};
   for (const c of SETTINGS) { const r = await rcon.exec(c).catch(() => ''); const m = r.match(new RegExp(c + '\\s*=\\s*([\\-\\d.]+|true|false)', 'i')); if (m) out[c] = m[1]; }
   state.settings = out;
+  enforceFF(out.mp_friendlyfire);
   const gm = +out.game_mode, gt = +out.game_type;
   if (gt === 0 && gm === 2) state.mode = 'wingman'; else if (state.mode === 'wingman') state.mode = 'competitive';
+}
+// Friendly fire: админы сонголтыг санана (arena.ff). MatchZy live.cfg / gamemode cfg / map солих үед mp_friendlyfire-ийг
+// дахин 1 болгодог тул (өмнө нь «унтраасан ч унтрахгүй» байсан) going_live, round_start, тохиргоо уншилт бүрт дахин тавина.
+function enforceFF(current) {
+  if (arena.ff !== 0 && arena.ff !== 1) return;
+  if (current !== undefined && current !== null && Number(/^true$/i.test(current) ? 1 : /^false$/i.test(current) ? 0 : current) === arena.ff) return;
+  if (current !== undefined) log(`↺ Friendly fire ${arena.ff ? 'ON' : 'OFF'} дахин тавив (сервер ${current} болгосон байсан)`);
+  rcon.send(`mp_friendlyfire ${arena.ff}`);
+  if (state.settings) state.settings.mp_friendlyfire = String(arena.ff);
 }
 async function checkPlugins() {
   const r = await rcon.exec('css_plugins list').catch(() => '');
@@ -186,8 +196,10 @@ http.createServer((req, res) => {
       const s1 = sideOf(t1, 'CT'), sc = { ct: 0, t: 0 };
       sc[s1 === 'CT' ? 'ct' : 't'] = +t1.score || 0; sc[s1 === 'CT' ? 't' : 'ct'] = +t2.score || 0; state.score = sc;
     };
-    if (ev === 'going_live' || ev === 'round_end' || ev === 'round_start') { state.phase = 'live'; scoreFrom(); }
-    else if (ev === 'map_result' || ev === 'series_end') { state.phase = 'finished'; scoreFrom(); }
+    if (ev === 'going_live' || ev === 'round_end' || ev === 'round_start') { state.phase = 'live'; scoreFrom(); if (ev === 'going_live') state.paused = false; if (ev !== 'round_end') enforceFF(); }
+    else if (ev === 'map_result' || ev === 'series_end') { state.phase = 'finished'; state.paused = false; scoreFrom(); }
+    else if (ev === 'match_paused' || ev === 'pause_began') state.paused = true;
+    else if (ev === 'match_unpaused' || ev === 'unpause') state.paused = false;
     else if (ev === 'series_start' || ev === 'match_config_load' || ev === 'knife_round_start') { state.phase = ev === 'knife_round_start' ? 'live' : 'warmup'; state.score = { ct: 0, t: 0 }; }
     else if (ev === 'map_picked' || ev === 'side_picked') { /* ignore */ }
     // Тоглолтын түүх: Competitive-ийн дүн, хил нь MatchZy-ийн өөрийнх (AIM-д MatchZy унтраалттай)
@@ -233,7 +245,7 @@ const HANDLERS = {
       ? (WORKSHOP[a.map] ? `host_workshop_map ${WORKSHOP[a.map]}` : null)
       : `changelevel ${m}`;
     if (!cmd) throw new Error(`${m} серверт суугаагүй байна. SteamCMD-ээр CS2-оо шинэчилнэ үү (app_update 730 validate).`);
-    state.score = null; state.phase = 'warmup'; return [cmd];
+    state.score = null; state.phase = 'warmup'; state.paused = false; return [cmd];
   },
   mode: (a) => {
     if (a.value === 'competitive') { state.mode = 'competitive'; return ['game_type 0', 'game_mode 1', 'sv_cheats 0', `changelevel ${curMap()}`]; }
@@ -246,7 +258,7 @@ const HANDLERS = {
   maxrounds: (a) => [`mp_maxrounds ${n(a.value, 1, 60)}`],
   startmoney: (a) => [`mp_startmoney ${n(a.value, 0, 60000)}`],
   freezetime: (a) => [`mp_freezetime ${n(a.value, 0, 60)}`],
-  friendlyfire: (a) => [`mp_friendlyfire ${b(a.value) ? 1 : 0}`],
+  friendlyfire: (a) => { arena.ff = b(a.value) ? 1 : 0; saveArena(); return [`mp_friendlyfire ${arena.ff}`]; },
   overtime: (a) => [`mp_overtime_enable ${b(a.value) ? 1 : 0}`],
   knife: (a) => { if (!state.matchzy) throw new Error('Knife round-д MatchZy plugin хэрэгтэй'); return [`matchzy_knife_enabled_default ${b(a.value) ? 'true' : 'false'}`]; },
   infinite_ammo: (a) => b(a.value) ? ['sv_cheats 1', 'sv_infinite_ammo 1'] : ['sv_infinite_ammo 0'],
@@ -254,9 +266,14 @@ const HANDLERS = {
   bot_kick: () => ['bot_kick'],
   warmup_start: () => { state.phase = 'warmup'; return ['mp_warmup_start']; },
   warmup_end: () => ['mp_warmup_end'],
-  match_start: () => { state.score = { ct: 0, t: 0 }; return state.matchzy ? ['css_start'] : ['mp_warmup_end', 'mp_restartgame 1']; },
-  match_restart: () => { state.score = { ct: 0, t: 0 }; return ['mp_restartgame 1']; },
-  match_stop: () => { state.phase = 'finished'; return state.matchzy ? ['css_restart'] : ['mp_warmup_start']; },
+  // Түр зогсоосон (pause) үед «Эхлүүлэх» = үргэлжлүүлэх: оноо, round хэвээр (restart ХИЙХГҮЙ)
+  match_start: () => {
+    if (state.paused) { state.paused = false; return state.matchzy ? ['css_forceunpause'] : ['mp_unpause_match']; }
+    state.score = { ct: 0, t: 0 }; return state.matchzy ? ['css_start'] : ['mp_warmup_end', 'mp_restartgame 1'];
+  },
+  match_restart: () => { state.score = { ct: 0, t: 0 }; state.paused = false; return ['mp_restartgame 1']; },
+  // «Зогсоох» = PAUSE (дараагийн freezetime-д тоглолт түр зогсоно). Өмнө нь css_restart илгээж тоглолтыг дахин эхлүүлдэг байсан — засав.
+  match_stop: () => { state.paused = true; return state.matchzy ? ['css_forcepause'] : ['mp_pause_match']; },
   kick: async (a) => {
     let p = state.players.find(x => x.steamId === a.steamId);
     if (!p) { await readStatus().catch(() => false); p = state.players.find(x => x.steamId === a.steamId); }    // 5с-ийн кэш хуучирсан байж болно
@@ -348,17 +365,35 @@ function onCs2Log(body) {
   for (const line of String(body).split(/\r?\n/)) {
     const ev = arenaLib.parseLogLine(line); if (!ev) continue;
     if (ev.type === 'round') {
-      state.score = { ct: ev.ct, t: ev.t }; state.phase = 'live'; changed = true;
+      if (arena.result) continue;                                    // дууссаны дараах round тоологдохгүй
+      if (ev.ct !== null && ev.ct !== undefined) state.score = { ct: ev.ct, t: ev.t };
+      state.phase = 'live'; changed = true;
+      if (ev.draw) { arena.draws = (arena.draws || 0) + 1; saveArena(); const M = arenaLib.aimMaxRounds(arena.aim.rounds, arena.draws); rcon.send(safe(`mp_maxrounds ${M}`)); dbg(`draw round #${arena.draws} → mp_maxrounds ${M}`); }
       const r = arenaLib.resultOf(state.score, arena.aim.rounds);
-      if (r) { arena.result = { ...r, rounds: arena.aim.rounds, at: Date.now(), names: teamNames() }; state.phase = 'finished'; log(`🏆 AIM дууслаа: ${r.winner} ${r.ct}:${r.t} (first to ${arena.aim.rounds})`); saveArena(); }
+      if (r) { arena.result = { ...r, rounds: arena.aim.rounds, at: Date.now(), names: teamNames() }; state.phase = 'finished'; log(`🏆 AIM дууслаа: ${r.winner} ${r.ct}:${r.t} (first to ${arena.aim.rounds})`); saveArena(); scheduleAimEnd(); }
     } else if (ev.type === 'gameover') {
-      state.phase = 'finished'; changed = true;
+      state.phase = 'finished'; changed = true; if (aimEndTimer) { clearTimeout(aimEndTimer); aimEndTimer = null; }
       if (!arena.result) { const r = arenaLib.resultOf(state.score, arena.aim.rounds); if (r) { arena.result = { ...r, rounds: arena.aim.rounds, at: Date.now(), names: teamNames() }; saveArena(); } }
-    } else if (ev.type === 'restart') { state.score = { ct: 0, t: 0 }; state.phase = 'live'; changed = true; guard = true; }
-    else if (ev.type === 'roundstart') guard = true;
+    } else if (ev.type === 'restart') { state.score = { ct: 0, t: 0 }; arena.draws = 0; arena.result = null; state.phase = 'live'; changed = true; guard = true; }
+    else if (ev.type === 'roundstart') { guard = true; enforceFF(); }
   }
   if (guard) scheduleGuard();
   if (changed) heartbeat().catch(() => {});
+}
+// Удаан илгээгдэх командын жагсаалтад mp_maxrounds-ыг ИЛГЭЭХ мөчид дахин тооцно — дундуур нь draw ирвэл хуучин утгаар дарахгүй.
+const freshMax = (x) => (arena.aim && /^mp_maxrounds \d+$/.test(x) ? `mp_maxrounds ${arenaLib.aimMaxRounds(arena.aim.rounds, arena.draws)}` : x);
+// First to N-д хүрсэн ч сервер (clinch-ээр) тоглолтыг дуусгаагүй бол (draw round-ын дараа гэх мэт) agent өөрөө дуусгана:
+// ялагчийг чатад зарлаад warmup руу оруулна. Тоглолтын түүх: decided + warmup → completed.
+let aimEndTimer = null;
+const AIM_END_GRACE_MS = Math.max(500, +process.env.AIM_END_GRACE_MS || 6000);
+function scheduleAimEnd() {
+  if (aimEndTimer) clearTimeout(aimEndTimer);
+  aimEndTimer = setTimeout(() => {
+    aimEndTimer = null; const r = arena.result; if (!r || !arena.aim) return;
+    log(`⏹ First to ${r.rounds} хүрсэн — тоглолтыг дуусгаж байна`);
+    try { for (const x of [`say "BERX: ${r.winner === 'CT' ? 'CT' : 'T'} wins ${r.ct}:${r.t} - first to ${r.rounds}"`, 'mp_warmup_start']) rcon.send(safe(x)); }
+    catch (e) { log('⚠ AIM дуусгах:', e.message); }
+  }, AIM_END_GRACE_MS);
 }
 // Round guard: (1) ARENA_GUARD_MS-ийн дараа AIM convar-уудыг оноо тэглэхгүйгээр дахин тавина (sv_cheats 0 эхэнд),
 // (2) ARENA_GUARD_CHECK_MS-д гол convar-уудыг буцааж уншина — map хожуу дарж бичсэн бол дахин тавина.
@@ -386,9 +421,9 @@ async function runGuard() {
   guardRunning = true;
   try {
     // Бүгдийг нэг дор (round 1с-ийн дотор амжина). Команд бүр safe()-ээр шалгагдана; ";" хэзээ ч ашиглахгүй.
-    const cmds = arenaLib.aimGuard(aim, { winlimit: aim.winlimit !== false }).map(safe);
+    const cmds = arenaLib.aimGuard(aim, { draws: arena.draws }).map(safe);
     if (arena.aim !== aim || guardOff) return;
-    for (const x of cmds) if (!rcon.send(x)) throw new Error('RCON холбогдоогүй');
+    for (const x of cmds) if (!rcon.send(freshMax(x))) throw new Error('RCON холбогдоогүй');
     if (arena.workshop) arena.workshop.guardAt = Date.now();
   } finally { guardRunning = false; }
   if (guardAgain) { guardAgain = false; return runGuard(); }
@@ -397,7 +432,7 @@ async function runGuard() {
 }
 async function checkGuard(aim) {
   if (arena.aim !== aim || guardOff || guardRunning || guardTimer) return;   // шинэ guard хүлээгдэж байвал тэр нь шалгана
-  const exp = arenaLib.aimExpect(aim, { winlimit: aim.winlimit !== false }).required, bad = [];
+  const exp = arenaLib.aimExpect(aim, { draws: arena.draws }).required, bad = [];
   for (const k of arenaLib.GUARD_CHECK) {
     if (arena.aim !== aim || guardOff) return;
     const got = arenaLib.parseCvar(await rcon.exec(k).catch(() => ''), k);
@@ -441,12 +476,12 @@ function leaveAimCommands() {
 }
 function clearAim() {
   stopGuard(); guardOff = false;   // arena.aim = null болсны дараа guard өөрөө идэвхгүй
-  arena = { aim: null, snapshot: null, matchzyAutostart: null, workshop: null, log: null, result: null, matchType: arena.matchType === 'ranked' ? 'ranked' : 'casual' };
+  arena = { aim: null, snapshot: null, matchzyAutostart: null, workshop: null, log: null, result: null, matchType: arena.matchType === 'ranked' ? 'ranked' : 'casual', ff: arena.ff };
   state.mode = 'competitive'; saveArena();
 }
 // Readback: бодит утгыг серверээс уншиж шалгана. required бүгд таарвал ok. optional таараагүйг жагсаана.
 async function verifyAim() {
-  const exp = arenaLib.aimExpect(arena.aim, { winlimit: arena.aim.winlimit !== false });
+  const exp = arenaLib.aimExpect(arena.aim, { draws: arena.draws });
   const bad = [], badOpt = [];
   for (const [k, v] of Object.entries(exp.required)) {
     const got = arenaLib.parseCvar(await rcon.exec(k).catch(() => ''), k);
@@ -460,23 +495,18 @@ async function verifyAim() {
   return { ok: !bad.length, bad, badOpt };
 }
 async function applyAimConfig(opts = {}) {
-  for (const x of arenaLib.aimConfig(arena.aim, { winlimit: arena.aim.winlimit !== false, restart: opts.restart })) {
+  // Шинэ тоглолт (restart): тоолуурыг командуудаас ӨМНӨ тэглэнэ — mp_restartgame-ийн дараа шууд тоглогдсон draw-ыг устгахгүй
+  if (opts.restart !== false) { arena.result = null; arena.draws = 0; state.score = { ct: 0, t: 0 }; }
+  for (const x of arenaLib.aimConfig(arena.aim, { draws: opts.restart === false ? arena.draws : 0, restart: opts.restart })) {
     if (guardOff || !arena.aim) return;                  // AIM-аас гарч эхэлсэн — competitive сэргээлтийг дарахгүй
-    await rcon.exec(safe(x));
+    await rcon.exec(safe(opts.restart === false ? freshMax(x) : x));
   }
-  if (opts.restart !== false) { arena.result = null; state.score = { ct: 0, t: 0 }; }
   arena.workshop.configAt = Date.now();
   log(`✓ AIM тохиргоо: ${arena.aim.size}v${arena.aim.size}, ${arenaLib.WEAPON_LABELS[arena.aim.weapon]}, first to ${arena.aim.rounds}${opts.restart === false ? ' (дахин хэрэгжүүлэв, оноо хэвээр)' : ''}`);
 }
-// optional readback-ийн дүнгээр: mp_winlimit дэмжигдээгүй бол 2N-1 + clinch fallback; equipment reset алга бол анхааруулга
+// optional readback-ийн дүнгээр: equipment reset алга бол анхааруулга
 async function handleOptional(badOpt) {
   const w = [];
-  if (badOpt.includes('mp_winlimit') && arena.aim.winlimit !== false) {
-    arena.aim.winlimit = false; saveArena();
-    log('⚠ Сервер mp_winlimit-ийг хүлээж авсангүй — First to N-ийг mp_maxrounds 2N-1 + clinch-ээр хэрэгжүүлнэ');
-    await applyAimConfig(); return { reapplied: true };
-  }
-  if (arena.aim.winlimit === false) w.push('mp_winlimit дэмжигдээгүй тул First to N = mp_maxrounds 2N-1 (draw round гарвал тэнцээ байж болно)');
   if (badOpt.includes('mp_equipment_reset_rounds')) w.push('mp_equipment_reset_rounds-ийг сервер хүлээж аваагүй — амьд үлдсэн тоглогчийн сум round бүр бүрэн дүүрэхгүй байж болно');
   return { warning: w.join(' · ') || null };
 }
@@ -538,7 +568,7 @@ const ARENA_HANDLERS = {
       if (state.matchzy) { await rcon.exec('css_restart'); await rcon.exec('matchzy_autostart_mode 0'); }
     }
     await rcon.exec('game_type 0'); await rcon.exec('game_mode 1');
-    arena.aim = { map: entry.id, ...s, since: Date.now(), winlimit: arena.aim ? arena.aim.winlimit : undefined, ranked };
+    arena.aim = { map: entry.id, ...s, since: Date.now(), ranked };
     arena.result = null;
     await startAimLog();
     state.mode = 'aim'; state.phase = 'warmup'; state.score = null;
@@ -644,7 +674,7 @@ function arenaStatus() {
   const w = arena.workshop;
   return {
     mode: arena.aim ? 'aim' : 'competitive',
-    aim: arena.aim ? { map: arena.aim.map, size: arena.aim.size, weapon: arena.aim.weapon, rounds: arena.aim.rounds, since: arena.aim.since, winlimit: arena.aim.winlimit !== false, ranked: arena.aim.ranked === true } : null,
+    aim: arena.aim ? { map: arena.aim.map, size: arena.aim.size, weapon: arena.aim.weapon, rounds: arena.aim.rounds, since: arena.aim.since, ranked: arena.aim.ranked === true } : null,
     workshop: w ? { id: w.id, workshopId: w.workshopId, purpose: w.purpose, phase: w.phase, error: w.error || null, warning: w.warning || null, since: w.since, updatedAt: w.updatedAt || w.since, runtimeMap: w.runtimeMap || null } : null,
     result: arena.result || null,
     installed: Object.fromEntries(CATALOG.map(m => { const f = arenaLib.workshopFiles(CFG.cs2Dir, m.workshopId); return [m.id, f ? f.installed : null]; })),
@@ -700,7 +730,7 @@ async function api(pathname, body) {
 async function heartbeat() {
   const humans = state.players.filter(p => !p.bot);
   return api('heartbeat', {
-    online: state.online, map: state.map, mode: state.mode, phase: state.phase, score: state.score,
+    online: state.online, map: state.map, mode: state.mode, phase: state.phase, score: state.score, paused: !!state.paused,
     players: state.players, maxPlayers: CFG.maxPlayers, address: CFG.publicAddress || null, hostname: state.hostname,
     matchzy: state.matchzy, appliedTeamsVersion: state.appliedTeamsVersion, settings: state.settings, agentVersion: VERSION, humans: humans.length, mapsAvailable: mapsAvailable(),
     skins: skins && skins.enabled ? skins.status() : undefined,

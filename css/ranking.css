@@ -158,3 +158,6 @@
   .db-brp-main { flex-direction: column; align-items: flex-start; gap: 10px; }
   .db-perf { grid-template-columns: 1fr; }
 }
+/* Highlight — тун удахгүй */
+.hl-soon { padding: 64px 20px; }
+.hl-soon .e svg { width: 48px; height: 48px; color: var(--accent); }

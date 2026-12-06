@@ -33,6 +33,7 @@
   const P = {
     home: '<path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/>',
     invite: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+    film: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 7.5h4M3 12h18M3 16.5h4M17 7.5h4M17 16.5h4"/>',
     crew: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><circle cx="18" cy="9" r="3"/><path d="M17 15c3 0 5 2 5 5"/>',
     stats: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0Z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
@@ -130,13 +131,14 @@
         ${navItems().map(n => `<a href="#${n.id}" class="${route === n.id ? 'active' : ''}">${icon(n.ic)}<span>${n.label}</span></a>`).join('')}
         <div class="nav-sep"></div>
         <a href="#admin" class="${route === 'admin' ? 'active' : ''}">${icon('gear')}<span>Тохиргоо</span></a>
+        <a href="#highlight" class="${route === 'highlight' ? 'active' : ''}">${icon('film')}<span>Highlight</span><span class="chip" style="margin-left:auto;font-size:9.5px;padding:2px 6px">SOON</span></a>
       </nav>
       <div class="side-motto">BAD AIM.<br>LOW ELO.<span></span></div>`;
   }
 
   function Header(route, ctx) {
     const me = ctx.me;
-    const crumb = (NAV.find(n => n.id === route) || { label: route === 'admin' ? 'Тохиргоо' : '' }).label;
+    const crumb = (NAV.find(n => n.id === route) || { label: route === 'admin' ? 'Тохиргоо' : route === 'highlight' ? 'Highlight' : '' }).label;
     return `
       <button class="icon-btn menu-btn" data-action="toggle-menu" aria-label="Цэс">${icon('menu')}</button>
       <a class="topbar-logo" href="#dashboard" aria-label="BERX — Нүүр"><img src="assets/brand/berx-logo-192.png" alt="BERX" width="38" height="38"></a>
