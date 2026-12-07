@@ -116,9 +116,34 @@ const steps = await page.textContent('.pn-steps');
 ok(/Safari/.test(steps) && /Add to Home Screen/.test(steps) && /Share/.test(steps), 'iPhone заавар: Safari → Share → Add to Home Screen');
 ok(!await page.$('[data-action="pn-enable"]') && /нүүр дэлгэцний BERX аппаас/.test(await page.textContent('.pn-card')), 'апп болгоогүй үед «асаах» товчгүй, тайлбартай');
 ok(!await page.$('#pn-title'), 'энгийн гишүүнд broadcast карт алга');
+ok(!!await page.$('.pn-qr') && await page.evaluate(() => { const i = document.querySelector('.pn-qr'); return i.complete && i.naturalWidth > 100; }), '«Найзаа урих»: QR код ачаалагдсан');
+ok(/berx-cs2-crew\.vercel\.app/.test(await page.textContent('.pn-url')) && !!await page.$('[data-action="pn-share"]') && !!await page.$('[data-action="pn-copy"]'), 'урих линк + Хуваалцах + Хуулах товч');
 const wide = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 ok(wide, 'утсан дээр хэвтээ гүйлгээгүй');
 if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'push-iphone-safari.png'), fullPage: true });
+await ctx.close();
+
+console.log('\n== Messenger доторх хөтөч, нэвтрээгүй хүн, iPhone Chrome');
+const MSG_UA = IOS_UA + ' [FBAN/MessengerForiOS;FBAV/450.0;FBBV/1;FBDV/iPhone15,2;FBMD/iPhone;FBSN/iOS;FBSV/17.5]';
+({ ctx, page } = await open(BADU, { vp: { width: 390, height: 844 }, ua: MSG_UA }));
+await page.goto(ORIGIN + '/#dashboard'); await page.waitForSelector('.pn-inapp', { timeout: 15000 });
+ok(/Open in Safari/.test(await page.textContent('.pn-inapp')) && !await page.$('.pn-banner'), 'Messenger доторх: «⋯ → Open in Safari» заавар (энгийн banner-ын оронд)');
+await ctx.close();
+{ const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: MSG_UA, isMobile: true, hasTouch: true }); const p2 = await c2.newPage();
+  await p2.goto(ORIGIN + '/'); await p2.waitForSelector('#auth-form', { timeout: 15000 });
+  ok(!!await p2.$('.panel .pn-inapp'), 'нэвтрэх хуудсанд ч Messenger заавар'); await c2.close(); }
+{ const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: IOS_UA, isMobile: true, hasTouch: true }); const p2 = await c2.newPage();
+  await p2.goto(ORIGIN + '/'); await p2.waitForSelector('#auth-form', { timeout: 15000 });
+  const h = await p2.$('.panel details.pn-login'); ok(!!h, 'iPhone Safari, нэвтрээгүй: «Утсандаа BERX апп болгох» заавар');
+  await p2.click('.pn-login summary'); ok(/Add to Home Screen/.test(await p2.textContent('.pn-login')) && /аппаасаа/.test(await p2.textContent('.pn-login')), 'заавар: Add to Home Screen → аппаасаа нэвтэрнэ');
+  if (SHOTS) await p2.screenshot({ path: path.join(SHOTS, 'push-login-iphone.png'), fullPage: true });
+  await c2.close(); }
+{ const c2 = await browser.newContext({ viewport: { width: 1200, height: 800 } }); const p2 = await c2.newPage();
+  await p2.goto(ORIGIN + '/'); await p2.waitForSelector('#auth-form', { timeout: 15000 });
+  ok(!await p2.$('.pn-login') && !await p2.$('.pn-inapp'), 'компьютерийн нэвтрэх хуудсанд апп заавар гарахгүй'); await c2.close(); }
+({ ctx, page } = await open(BADU, { vp: { width: 390, height: 844 }, ua: IOS_UA.replace('Version/17.5', 'CriOS/131.0.6778.73') }));
+await page.goto(ORIGIN + '/#admin'); await page.waitForSelector('.tabs', { timeout: 15000 }); await page.click('[data-v="push"]'); await page.waitForSelector('.pn-steps');
+ok(/Хаягийн мөрний баруун талын/.test(await page.textContent('.pn-steps')), 'iPhone Chrome: Chrome-ын Share байрлалаар заана');
 await ctx.close();
 
 console.log('\n== iPhone (нүүр дэлгэцний апп)');

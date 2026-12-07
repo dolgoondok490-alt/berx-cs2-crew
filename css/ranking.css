@@ -291,3 +291,11 @@ button.mh-smap:hover { background: rgba(255, 106, 0, .12); }
 .pn-b-ic { font-size: 26px; } .pn-b-t { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; font-size: 13px; } .pn-b-t span { color: var(--dim, #a3a7b0); }
 @media (max-width: 640px) { .pn-banner { flex-wrap: wrap; } .pn-b-t { flex-basis: calc(100% - 80px); } }
 .pn-grid { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.pn-inapp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; background: rgba(245, 165, 36, .1); border: 1px solid rgba(245, 165, 36, .4); color: #ffd99a; font-size: 13px; }
+.pn-ia-t, .pn-ia-s { flex-basis: 100%; } .pn-inapp .pn-ia-s:last-child { flex-basis: auto; }
+.pn-login { margin: 0 0 16px; padding: 10px 14px; border-radius: 12px; background: rgba(255, 106, 0, .08); border: 1px solid rgba(255, 106, 0, .3); font-size: 13.5px; }
+.pn-login summary { cursor: pointer; } .pn-login[open] summary { margin-bottom: 8px; }
+.pn-inv { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.pn-qr { width: 168px; height: 168px; padding: 8px; border-radius: 12px; background: #fff; image-rendering: pixelated; flex: none; }
+.pn-inv-t { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 220px; font-size: 13.5px; }
+.pn-url { padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, .05); font-size: 13px; word-break: break-all; }
