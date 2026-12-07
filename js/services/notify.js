@@ -10,6 +10,11 @@
   const ua = nav.userAgent || '';
   const isIOS = /iPhone|iPad|iPod/.test(ua) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
   const isAndroid = /Android/.test(ua);
+  // Messenger / Facebook / Instagram / TikTok г.м. апп доторх хөтөч: «Нүүр дэлгэцэнд нэмэх» боломжгүй → жинхэнэ хөтөч рүү гаргана
+  const inApp = /FBAN|FBAV|FB_IAB|FBIOS|Messenger|Instagram|Line\/|KAKAOTALK|musical_ly|BytedanceWebview|Snapchat/i.test(ua);
+  const isIOSChrome = /CriOS/.test(ua);
+  const SITE = 'https://berx-cs2-crew.vercel.app/';
+  const siteUrl = () => (/^https:/.test(location.origin) ? location.origin + '/' : SITE);
   const standalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || nav.standalone === true;
   const supported = () => 'serviceWorker' in nav && 'PushManager' in window && 'Notification' in window;
   const iosVersion = () => { const m = ua.match(/OS (\d+)_(\d+)/); return m ? +m[1] + +m[2] / 100 : null; };
@@ -92,18 +97,45 @@
     if (isIOS) {
       const v = iosVersion();
       return `<div class="pn-steps">
-        <div class="pn-h">iPhone дээр апп болгох</div>
+        <div class="pn-h">iPhone дээр апп болгох <span class="dim" style="font-weight:600">(Safari эсвэл Chrome)</span></div>
         ${v && v < 16.4 ? `<div class="note warn"><span>⚠️ Таны iOS ${String(v).replace('.', '.')} — мэдэгдэлд iOS 16.4+ хэрэгтэй. Тохиргоо → General → Software Update.</span></div>` : ''}
         <ol>
-          <li><b>Safari</b>-аар энэ сайтыг нээнэ (Chrome биш)</li>
-          <li>Доорх <b>Share</b> товч <span class="pn-ico">⬆︎</span> дарна</li>
-          <li><b>«Add to Home Screen»</b> (Нүүр дэлгэцэнд нэмэх) → <b>Add</b></li>
-          <li>Нүүр дэлгэц дээрх <b>BERX</b> аппыг нээгээд, энд ирж <b>«Мэдэгдэл асаах»</b> дарна</li>
+          ${isIOSChrome ? '<li>Хаягийн мөрний баруун талын <b>Share</b> <span class="pn-ico">⬆︎</span> товч</li>' : '<li><b>Share</b> товч <span class="pn-ico">⬆︎</span> дарна (iOS 26: баруун доод <b>⋯</b> → <b>Share</b>)</li>'}
+          <li>Доош гүйлгээд <b>«Add to Home Screen»</b> (Нүүр дэлгэцэнд нэмэх) → <b>Add</b></li>
+          <li>Нүүр дэлгэц дээрх <b>BERX</b> аппыг нээж <b>нэвтэрнэ</b> (апп тусдаа нэвтрэлттэй)</li>
+          <li><b>Тохиргоо → Апп & мэдэгдэл → «Мэдэгдэл асаах»</b></li>
         </ol></div>`;
     }
     if (st.installPrompt) return `<div class="pn-steps"><div class="pn-h">Утсандаа апп болгох</div><button class="btn primary" data-action="pn-install">📲 BERX апп суулгах</button></div>`;
     if (isAndroid) return `<div class="pn-steps"><div class="pn-h">Android дээр апп болгох</div><ol><li>Chrome-ийн баруун дээд <b>⋮</b> цэс</li><li><b>«Install app»</b> эсвэл <b>«Add to Home screen»</b></li></ol></div>`;
     return `<div class="pn-steps"><div class="pn-h">Компьютер дээр</div><div class="dim">Хаягийн мөрний баруун талд байх <b>Install</b> дүрсээр апп болгож болно. Мэдэгдэл компьютер дээр ч ажиллана.</div></div>`;
+  }
+  // Апп доторх хөтөч (Messenger г.м.) → жинхэнэ хөтөч рүү гаргах заавар (нэвтрэх хуудсанд ч харагдана)
+  function inAppBar() {
+    if (!inApp || standalone()) return '';
+    return `<div class="pn-inapp" role="alert"><div class="pn-ia-t">⚠️ <b>Messenger/Facebook доторх хөтөч</b> — эндээс апп болгох боломжгүй.</div>
+      <div class="pn-ia-s">${isIOS ? 'Дээд/доод буланд байх <b>⋯</b> (эсвэл <b>⬆︎</b>) → <b>«Open in Safari»</b> / <b>«Open in browser»</b> дарна.' : 'Баруун дээд <b>⋮</b> → <b>«Open in Chrome»</b> / <b>«Open in browser»</b> дарна.'}</div>
+      <button class="btn sm" data-action="pn-copy">📋 Линк хуулах</button><span class="dim pn-ia-s"> → Safari/Chrome-д буулгана</span></div>`;
+  }
+  // Нэвтрэх хуудас (утсан дээр, апп болгоогүй үед): апп болгоод дотроос нь нэвтрэх нь зөв дараалал
+  function loginHint() {
+    if (standalone() || !(isIOS || isAndroid)) return inAppBar();
+    if (inApp) return inAppBar();
+    return `<details class="pn-login"><summary>📱 Утсандаа <b>BERX апп</b> болгох (мэдэгдэл авна)</summary>${installHelp()}<div class="dim" style="font-size:12px;margin-top:6px">Апп болгосны дараа <b>аппаасаа</b> нэвтэрнэ.</div></details>`;
+  }
+  // Найзаа урих: QR + линк + хуваалцах
+  function inviteCard() {
+    const url = siteUrl(), qr = url === SITE;
+    return `<div class="card pn-card">${window.BerxUI.CardHead('users', 'Найзаа урих')}
+      <div class="pn-inv">
+        ${qr ? `<img class="pn-qr" src="assets/brand/berx-qr.png" alt="BERX сайтын QR код" width="168" height="168">` : ''}
+        <div class="pn-inv-t">
+          <div><b>${qr ? 'Утасны камераар QR-ыг уншуулахад' : 'Линкийг утсан дээр нээхэд'}</b> BERX шууд Safari/Chrome дээр нээгдэнэ. Тэндээ <b>Share → Add to Home Screen</b>.</div>
+          <div class="pn-url mono">${esc(url.replace(/^https:\/\//, ''))}</div>
+          <div class="row wrap"><button class="btn primary sm" data-action="pn-share">📤 Хуваалцах</button><button class="btn sm" data-action="pn-copy">📋 Линк хуулах</button></div>
+          <div class="dim" style="font-size:12px">💡 Messenger-ээр явуулсан линк Messenger дотор нээгдвэл <b>⋯ → Open in Safari</b> дарна.</div>
+        </div>
+      </div></div>`;
   }
   function pushBlock() {
     if (!st.ready) { if (!st.loading) setTimeout(refresh, 0); return '<div class="dim">Ачаалж байна…</div>'; }
@@ -136,12 +168,14 @@
   }
   function tab() {
     return `<div class="grid pn-grid">
-      <div class="card pn-card">${window.BerxUI.CardHead('bell', 'Апп & мэдэгдэл')}${installHelp()}<div class="pn-sep"></div>${pushBlock()}</div>
+      <div class="card pn-card">${window.BerxUI.CardHead('bell', 'Апп & мэдэгдэл')}${inAppBar()}${installHelp()}<div class="pn-sep"></div>${pushBlock()}</div>
+      ${inviteCard()}
       ${adminBlock()}
     </div>`;
   }
   // Нүүр хуудасны санал: апп болгоогүй / мэдэгдэл асаагаагүй үед (хаавал 14 хоног харуулахгүй)
   function banner() {
+    if (inApp && !standalone()) return inAppBar();
     if (!live() || !st.ready) { if (live() && !st.loading && !st.ready) setTimeout(refresh, 0); return ''; }
     if (!st.installed || !st.key || st.subscribed || st.perm === 'denied') return '';
     const hid = +store.get('berx_pn_hide') || 0; if (Date.now() - hid < 14 * 864e5) return '';
@@ -154,6 +188,16 @@
     'pn-enable'() { enable(); },
     'pn-disable'() { disable(); },
     'pn-test'() { st.busy = true; rr(); act('push.test', {}).then(() => toast('Илгээлээ — утсаа шалгаарай', '🔔')).catch(e => toast(e.message, '⚠️')).finally(() => { st.busy = false; rr(); }); },
+    'pn-copy'() {
+      const url = siteUrl();
+      (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Линк хуулагдлаа: ' + url.replace(/^https:\/\//, ''), '📋'))
+        .catch(() => { window.prompt('Линкийг хуулна уу:', url); });
+    },
+    'pn-share'() {
+      const url = siteUrl();
+      if (navigator.share) navigator.share({ title: 'BERX CS2 CREW', text: 'BERX-д нэгдээрэй! Утсандаа апп болгоод тэмцээний мэдэгдэл аваарай 🔥', url }).catch(() => {});
+      else actions['pn-copy']();
+    },
     'pn-hide'() { store.set('berx_pn_hide', String(Date.now())); return true; },
     'pn-install'() { const p = st.installPrompt; if (!p) return; st.installPrompt = null; p.prompt(); p.userChoice.finally(rr); },
     'pn-broadcast'() {
@@ -179,5 +223,5 @@
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); st.installPrompt = e; rr(); });
   window.addEventListener('appinstalled', () => { st.installPrompt = null; toast('BERX апп суулаа 📲', '✅'); rr(); });
 
-  window.BerxNotify = { state: st, refresh, enable, disable, setPref, tab, banner, actions, mount, isIOS, standalone, supported };
+  window.BerxNotify = { state: st, refresh, enable, disable, setPref, tab, banner, actions, mount, isIOS, standalone, supported, inApp, inAppBar, loginHint };
 })();

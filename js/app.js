@@ -36,6 +36,7 @@
     return `<div class="login">
       <div class="art"><div class="txt"><div class="brand login-brand"><img class="brand-logo" src="assets/brand/berx-logo-512.png" alt="BERX" width="132" height="132"><div class="brand-txt"><div class="logo">BERX</div><div class="sub">CS2 CREW</div></div></div><div class="side-motto" style="font-size:24px;margin-top:18px">BAD AIM.<br>LOW ELO.<span></span></div></div></div>
       <div class="panel">
+        ${A.isLive() && window.BerxNotify ? window.BerxNotify.loginHint() : ''}
         <div class="seg" style="margin-bottom:18px;align-self:flex-start"><button class="${reg ? '' : 'on'}" data-action="auth-tab" data-v="login">Нэвтрэх</button><button class="${reg ? 'on' : ''}" data-action="auth-tab" data-v="register">Бүртгүүлэх</button></div>
         <h1 class="display" style="font-size:40px;margin:0 0 4px">${reg ? 'Бүртгүүлэх' : 'Нэвтрэх'}</h1>
         <p class="muted" style="margin:0 0 20px">${reg ? 'Имэйл эсвэл утасны дугаар, нууц үгээрээ бүртгүүлээд BERX багт нэгд.' : 'Имэйл эсвэл утасны дугаар, нууц үгээрээ нэвтэр.'}</p>
