@@ -20,7 +20,7 @@ const PORT = +process.env.PORT || 3000;
 const { handle } = require('../lib/handler');
 const db = require('../lib/db');
 const ROOT = path.resolve(__dirname, '..');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 const PRIVATE = ['server', 'lib', 'api', 'data', 'supabase', 'node_modules'].map(d => path.join(ROOT, d));
 
 http.createServer((req, res) => {

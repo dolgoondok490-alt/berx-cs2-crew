@@ -272,3 +272,22 @@ button.mh-smap:hover { background: rgba(255, 106, 0, .12); }
 .hl-how { margin: 0 0 10px; padding-left: 18px; font-size: 13px; line-height: 1.8; }
 .hl-how code { font-size: 11.5px; padding: 1px 5px; border-radius: 5px; background: rgba(255, 255, 255, .06); word-break: break-all; }
 @media (max-width: 640px) { .hl-row { grid-template-columns: 56px 1fr; } .hl-row .btn { grid-column: span 1; } }
+
+/* ---------- Апп & мэдэгдэл (PWA push) ---------- */
+.pn-grid { align-items: start; }
+.pn-card { display: flex; flex-direction: column; gap: 12px; }
+.pn-sep { height: 1px; background: var(--line, rgba(255, 255, 255, .08)); margin: 2px 0; }
+.pn-h { font-weight: 800; margin-bottom: 6px; }
+.pn-steps ol { margin: 0; padding-left: 20px; line-height: 1.9; font-size: 14px; }
+.pn-ico { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: rgba(10, 132, 255, .18); color: #4aa3ff; font-weight: 800; }
+.pn-ok, .pn-on { padding: 10px 12px; border-radius: 10px; background: rgba(57, 210, 122, .08); border: 1px solid rgba(57, 210, 122, .25); color: #9ef0bf; font-size: 13.5px; }
+.pn-cats { display: flex; flex-direction: column; gap: 8px; }
+.pn-cat { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, .03); border: 1px solid rgba(255, 255, 255, .06); cursor: pointer; }
+.pn-cat.static { cursor: default; opacity: .75; }
+.pn-cat input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent, #ff6a00); flex: none; }
+.pn-cat span { display: flex; flex-direction: column; gap: 2px; } .pn-cat small { color: var(--dim, #8b8f98); font-size: 12px; }
+.pn-form { display: flex; flex-direction: column; gap: 10px; } .pn-form textarea { resize: vertical; min-height: 72px; padding: 10px 12px; }
+.pn-banner { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 12px 14px; border-radius: 14px; background: linear-gradient(90deg, rgba(255, 106, 0, .14), rgba(255, 106, 0, .04)); border: 1px solid rgba(255, 106, 0, .3); }
+.pn-b-ic { font-size: 26px; } .pn-b-t { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; font-size: 13px; } .pn-b-t span { color: var(--dim, #a3a7b0); }
+@media (max-width: 640px) { .pn-banner { flex-wrap: wrap; } .pn-b-t { flex-basis: calc(100% - 80px); } }
+.pn-grid { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }

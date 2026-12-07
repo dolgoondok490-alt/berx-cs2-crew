@@ -173,11 +173,12 @@
 
   /* ---------- Global actions ---------- */
   const actions = {
+    ...((window.BerxNotify && window.BerxNotify.actions) || {}),   // pn-enable / pn-disable / pn-test / pn-hide / pn-install / pn-broadcast
     'mh-user'(el) { PAGES.matches && PAGES.matches.openUser(el.dataset.id); },
     go(el) {
       const r = el.dataset.route;
       if (el.dataset.member) PAGES.stats.ui().member = el.dataset.member;
-      if (el.dataset.tab && r === 'admin') PAGES.admin.ui().tab = el.dataset.tab;
+      if (el.dataset.tab && r === 'admin') { PAGES.admin.ui().tab = el.dataset.tab; if (el.dataset.tab === 'push' && window.BerxNotify) window.BerxNotify.refresh(); }
       App.modal = null; App.openMenu = null;
       if (location.hash.slice(1) === r) render(); else location.hash = r;
     },
