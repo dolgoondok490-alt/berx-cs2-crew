@@ -1,7 +1,7 @@
 name: BERX RANKED & BRP
 on:
   push:
-    branches: ['demos', 'rewards', 'tournament-join-after-veto', 'server-mode', 'server-series', 'quick-fixes', 'brp-home', 'ranked-aim-guard-fix', 'ranked-roster-fix', 'server-whitelist', 'roster-backfill', 'berx-ranking-v1', 'ranking-db-hardening', 'main']
+    branches: ['pwa-push', 'demos', 'rewards', 'tournament-join-after-veto', 'server-mode', 'server-series', 'quick-fixes', 'brp-home', 'ranked-aim-guard-fix', 'ranked-roster-fix', 'server-whitelist', 'roster-backfill', 'berx-ranking-v1', 'ranking-db-hardening', 'main']
     paths: ['lib/**', 'agent/**', 'server/**', 'js/**', 'css/**', 'index.html', 'supabase/**', 'scripts/**', 'docs/historical-import/**', 'tests/**', '.github/workflows/ranking.yml']
   workflow_dispatch:
 permissions:
@@ -44,7 +44,7 @@ jobs:
           /tmp/pw/node_modules/.bin/playwright install --with-deps chromium
       - name: Ranking UI + Match History UI (desktop / mobile)
         env: { PLAYWRIGHT: /tmp/pw/node_modules/playwright, SHOTS: /tmp/shots }
-        run: node tests/ranking/ui.mjs && node tests/matches/ui.mjs && node tests/server/series-ui.mjs && node tests/ranking/rewards.mjs
+        run: node tests/ranking/ui.mjs && node tests/matches/ui.mjs && node tests/server/series-ui.mjs && node tests/ranking/rewards.mjs && node tests/server/push-ui.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ranking-screenshots, path: /tmp/shots, retention-days: 7 }

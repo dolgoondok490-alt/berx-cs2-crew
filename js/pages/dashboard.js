@@ -129,7 +129,7 @@
   function render() {
     const hero = U.Hero({ kicker: 'BERX CS2 CREW · BRP', title: 'BERX', accent: 'CS2 CREW', logo: true });
     if (!A.isLive()) return hero + '<div class="card empty-state"><div class="e">🛰️</div>BRP чансаа, статистик зөвхөн BERX ARENA сервертэй холбогдсон сайтад харагдана.</div>';
-    return `${hero}${brpCard()}<div class="mt">${statsCard()}</div><div class="mt">${recentCard()}</div>`;
+    return `${hero}${window.BerxNotify ? window.BerxNotify.banner() : ''}${brpCard()}<div class="mt">${statsCard()}</div><div class="mt">${recentCard()}</div>`;
   }
 
   const actions = {

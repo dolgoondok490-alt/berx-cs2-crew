@@ -170,6 +170,7 @@
       <div class="dd-head" style="justify-content:flex-start;gap:10px">${Avatar(me, 36)}<div><div>${esc(me.nick)}</div><div class="dim" style="font-size:12px;font-weight:500">${me.steamId ? 'Steam холбогдсон' : 'Steam холбоогүй'}${me.admin ? ' · Admin' : ''}</div></div></div>
       <button class="dd-item" data-action="open-profile" data-id="${me.id}">${icon('users')} <span class="t">Миний профайл</span></button>
       <button class="dd-item" data-action="go" data-route="admin" data-tab="profile">${icon('edit')} <span class="t">Профайл засах</span></button>
+      ${API().isLive() && window.BerxNotify ? `<button class="dd-item" data-action="go" data-route="admin" data-tab="push">${icon('bell')} <span class="t">Апп & мэдэгдэл</span></button>` : ''}
       ${API().isLive() ? '' : `<button class="dd-item" data-action="switch-user">${icon('switch')} <span class="t">Өөр гишүүнээр турших <span class="chip demo" style="margin-left:4px">DEMO</span></span></button>`}
       <button class="dd-item" data-action="logout">${icon('logout')} <span class="t">Гарах</span></button>
     </div>`;
