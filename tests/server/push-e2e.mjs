@@ -66,7 +66,7 @@ ok((await get(null, '/push/me')).s === 401, '/push/me нэвтрэлт шаар�
 r = await get(ADM, '/push/me');
 ok(r.s === 200 && r.j.installed === true && r.j.subscribed === false && r.j.devices === 0, 'захиалгагүй төлөв');
 for (const [u, n] of [[ADM, 'adm'], [BADU, 'badu'], [TOO, 'too'], [HER, 'her'], [QUIET, 'quiet']]) {
-  const sub = device(n); u.sub = sub; r = await act(u, 'push.subscribe', { sub, ua: 'iPhone test' });
+  const sub = device(n); u.sub = sub; r = await act(u, 'push.subscribe', { sub, ua: 'test device' });
   ok(r.s === 200 && r.j.subscribed && r.j.prefs.server === true, `${u.nick}: мэдэгдэл асаалаа`);
 }
 const herPhone2 = device('her2'); ok((await act(HER, 'push.subscribe', { sub: herPhone2 })).s === 200, 'нэг хүн 2 төхөөрөмж');
@@ -179,6 +179,19 @@ const subs = (await (await fetch(PG + '/__dump')).json()).berx_push_subs;
 ok(!subs.some(s => s.user_id === QUIET.id), '410 Gone → захиалга автоматаар устав');
 ok((await act(HER, 'push.unsubscribe', { endpoint: herPhone2.endpoint })).s === 200 && (await get(HER, '/push/me')).j.devices === 1, 'өөрийн төхөөрөмжийг унтраах');
 ok(subs.every(s => !('private' in s) && s.endpoint.startsWith(PUSH)), 'DB-д зөвхөн endpoint + нийтийн түлхүүр');
+
+console.log('\n== хэн суулгасан (admin)');
+ok((await act(BADU, 'push.app_open', { platform: 'iPhone' })).s === 200 && (await act(TOO, 'push.app_open', { platform: 'Android' })).s === 200, 'гишүүд аппаасаа нээв (iPhone / Android)');
+ok((await act(BADU, 'push.app_open', { platform: '<script>' })).s === 200, 'буруу platform → «Бусад» болгож хадгална');
+ok((await get(BADU, '/push/admin')).s === 403, 'энгийн гишүүн жагсаалт харахгүй (403)');
+r = await get(ADM, '/push/admin');
+const rowOf = (u) => r.j.rows.find(x => x.userId === u.id);
+ok(r.s === 200 && r.j.total === 5 && r.j.app === 2, 'admin: 5 гишүүнээс 2 нь апп суулгасан ' + JSON.stringify({ t: r.j.total, a: r.j.app, p: r.j.push }));
+ok(rowOf(BADU).app.platform === 'Бусад' && rowOf(TOO).app.platform === 'Android' && !rowOf(ADM).app, 'платформ зөв (сүүлийнх нь хадгалагдсан), суулгаагүй хүнд —');
+ok(rowOf(HER).push && rowOf(HER).push.devices === 1 && rowOf(HER).push.platforms[0] === 'Бусад' && !rowOf(QUIET).push, 'мэдэгдэл асаасан төхөөрөмжийн тоо');
+ok(rowOf(ADM).push && rowOf(ADM).push.platforms[0] === 'Бусад', 'UA-аас зөвхөн төхөөрөмжийн төрөл');
+const dumped = JSON.stringify((await (await fetch(PG + '/__dump')).json()).server_state.find(x => x.id === 'app_installs'));
+ok(!/script|Mozilla|127\.0\.0\.1/.test(dumped), 'app_installs-д UA/IP хадгалахгүй');
 
 console.log('\n== VAPID тохируулаагүй үед');
 const site2 = await freePort();

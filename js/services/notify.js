@@ -36,7 +36,21 @@
   const reg = () => (supported() ? nav.serviceWorker.ready : Promise.reject(new Error('unsupported')));
 
   // Төлөв: VAPID public key + энэ төхөөрөмжийн захиалга + сайт дээрх тохиргоо
+  // Нүүр дэлгэцний аппаас нээсэн бол сайтад тэмдэглэнэ (админ «Хэн суулгасан» жагсаалтад харна) — 6 цагт нэг удаа
+  const platform = () => /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'Бусад';
+  function pingApp() {
+    const me = window.BerxAPI && window.BerxAPI.me && window.BerxAPI.me(); if (!me || !live() || !standalone()) return;
+    const k = 'berx_app_ping_' + me.id; if (Date.now() - (+store.get(k) || 0) < 6 * 36e5) return;
+    store.set(k, String(Date.now())); act('push.app_open', { platform: platform() }).catch(() => store.set(k, '0'));
+  }
+  const adm = { data: null, loading: false, error: null };
+  function loadAdmin() {
+    if (adm.loading) return; adm.loading = true;
+    api('push/admin').then(d => { adm.data = d; adm.error = null; }).catch(e => { adm.error = e.message; }).finally(() => { adm.loading = false; rr(); });
+  }
   async function refresh() {
+    pingApp();
+    const me0 = window.BerxAPI && window.BerxAPI.me && window.BerxAPI.me(); if (me0 && me0.admin && live()) loadAdmin();
     if (st.loading || !live()) return; st.loading = true;
     try {
       const k = await api('push/key'); st.key = k.publicKey || null;
@@ -166,11 +180,26 @@
         <div class="dim" style="font-size:12px">Мэдэгдэл асаасан бүх гишүүний утсанд очно, сайтын 🔔 жагсаалтад ч гарна.</div>
       </div></div>`;
   }
+  // Админ: хэн апп суулгасан / мэдэгдэл асаасан
+  function installsCard() {
+    const me = window.BerxAPI.me(); if (!me || !me.admin) return '';
+    const d = adm.data;
+    const ago = (t) => (t ? window.BerxUI.timeAgo(t) : '');
+    const body = !d ? `<div class="dim">${adm.error ? esc(adm.error) : 'Ачаалж байна…'}</div>` : `
+      <div class="pn-sum"><div><b>${d.app}</b><span>/ ${d.total}</span><small>📱 апп суулгасан</small></div><div><b>${d.push}</b><span>/ ${d.total}</span><small>🔔 мэдэгдэл асаасан</small></div></div>
+      <div class="pn-list">${d.rows.map(r => `<div class="pn-u ${r.app || r.push ? '' : 'none'}">
+        <span class="pn-nick">${esc(r.nick)}</span>
+        <span class="pn-tag ${r.app ? 'on' : ''}" title="${r.app ? 'Анх: ' + esc(window.BerxUI.fmtDate(r.app.first)) : 'Аппаас нээж байгаагүй'}">📱 ${r.app ? esc(r.app.platform) + ' · ' + esc(ago(r.app.last)) : '—'}</span>
+        <span class="pn-tag ${r.push ? 'on' : ''}">🔔 ${r.push ? (r.push.devices > 1 ? r.push.devices + ' төхөөрөмж' : esc(r.push.platforms.join(', '))) : '—'}</span></div>`).join('')}</div>
+      <div class="dim" style="font-size:12px">📱 = нүүр дэлгэцний BERX аппаас нээсэн (сүүлд хэзээ) · 🔔 = мэдэгдэл асаасан</div>`;
+    return `<div class="card pn-card pn-wide">${window.BerxUI.CardHead('crew', 'Хэн суулгасан', `<button class="btn sm" data-action="pn-adm-reload">↻</button>`)}${body}</div>`;
+  }
   function tab() {
     return `<div class="grid pn-grid">
       <div class="card pn-card">${window.BerxUI.CardHead('bell', 'Апп & мэдэгдэл')}${inAppBar()}${installHelp()}<div class="pn-sep"></div>${pushBlock()}</div>
       ${inviteCard()}
       ${adminBlock()}
+      ${installsCard()}
     </div>`;
   }
   // Нүүр хуудасны санал: апп болгоогүй / мэдэгдэл асаагаагүй үед (хаавал 14 хоног харуулахгүй)
@@ -198,6 +227,7 @@
       if (navigator.share) navigator.share({ title: 'BERX CS2 CREW', text: 'BERX-д нэгдээрэй! Утсандаа апп болгоод тэмцээний мэдэгдэл аваарай 🔥', url }).catch(() => {});
       else actions['pn-copy']();
     },
+    'pn-adm-reload'() { adm.data = null; loadAdmin(); return true; },
     'pn-hide'() { store.set('berx_pn_hide', String(Date.now())); return true; },
     'pn-install'() { const p = st.installPrompt; if (!p) return; st.installPrompt = null; p.prompt(); p.userChoice.finally(rr); },
     'pn-broadcast'() {
@@ -223,5 +253,5 @@
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); st.installPrompt = e; rr(); });
   window.addEventListener('appinstalled', () => { st.installPrompt = null; toast('BERX апп суулаа 📲', '✅'); rr(); });
 
-  window.BerxNotify = { state: st, refresh, enable, disable, setPref, tab, banner, actions, mount, isIOS, standalone, supported, inApp, inAppBar, loginHint };
+  window.BerxNotify = { state: st, refresh, pingApp, enable, disable, setPref, tab, banner, actions, mount, isIOS, standalone, supported, inApp, inAppBar, loginHint };
 })();
