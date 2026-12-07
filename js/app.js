@@ -260,6 +260,7 @@
       S.initDemo();
     } else {
       await window.BerxLive.enable(b);
+      if (window.BerxNotify) window.BerxNotify.pingApp();   // нүүр дэлгэцний аппаас нээсэн бол тэмдэглэнэ
       const q = new URLSearchParams(location.search);
       if (q.get('steam_error')) { toast({ invalid: 'Steam нэвтрэлт амжилтгүй', verify: 'Steam баталгаажуулалт амжилтгүй', not_allowed: 'Энэ Steam данс зөвшөөрөгдөөгүй' }[q.get('steam_error')] || 'Steam алдаа', '⚠️'); history.replaceState(null, '', location.pathname + location.hash); }
       else if (A.me() && document.referrer.includes('steamcommunity.com')) toast(`Steam-ээр нэвтэрлээ: ${A.me().nick} 🎮`, '✅');

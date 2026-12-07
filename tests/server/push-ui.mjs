@@ -163,6 +163,17 @@ await page.click('.user-btn');
 ok(!!await page.$('.dropdown [data-tab="push"]'), 'хэрэглэгчийн цэс: «Апп & мэдэгдэл»');
 await ctx.close();
 
+console.log('\n== admin: хэн суулгасан');
+({ ctx, page } = await open(ADM));
+await page.goto(ORIGIN + '/#admin'); await page.waitForSelector('.tabs', { timeout: 15000 }); await page.click('[data-v="push"]');
+await page.waitForSelector('.pn-sum', { timeout: 8000 });
+const sum = await page.textContent('.pn-sum');
+ok(/1\s*\/ 2[\s\S]*апп суулгасан/.test(sum) && /1\s*\/ 2[\s\S]*мэдэгдэл асаасан/.test(sum), 'admin: «1/2 апп суулгасан · 1/2 мэдэгдэл асаасан» ' + sum.replace(/\s+/g, ' '));
+const badu = await page.$$eval('.pn-u', els => els.map(e => e.textContent.replace(/\s+/g, ' ')).find(t => t.includes('BaDU')));
+ok(/iPhone/.test(badu || '') && /🔔 iPhone/.test(badu || ''), 'BaDU: 📱 iPhone · 🔔 iPhone ' + badu);
+if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'push-admin-installs.png'), fullPage: true });
+await ctx.close();
+
 ok(!errors.length, 'JS алдаагүй ' + errors.slice(0, 3).join(' | '));
 console.log(`\n${pass} passed, ${fail} failed`);
 await browser.close();
